@@ -1,0 +1,140 @@
+// Drives the real pages in a real browser: sign in, forced password change, wishlists, draw, reveal.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+
+const BASE = process.env.BASE;
+let browser;
+before(async () => {
+    browser = await chromium.launch({ executablePath: process.env.CHROMIUM || '/opt/pw-browsers/chromium', args: ['--no-sandbox'] });
+});
+after(async () => { await browser?.close(); });
+
+const newPage = async () => {
+    const page = await (await browser.newContext()).newPage();
+    page.on('dialog', d => d.accept()); // confirm() prompts
+    return page;
+};
+
+async function signIn(page, username, password) {
+    await page.goto(BASE + '/login');
+    await page.fill('#username', username);
+    await page.fill('#password', password);
+    await page.click('#submit');
+}
+
+async function setPassword(page, current, next) {
+    await page.waitForSelector('#dlg[open]');
+    await page.fill('#f-current', current);
+    await page.fill('#f-new', next);
+    await page.fill('#f-again', next);
+    await page.click('#dlg-submit');
+    await page.waitForSelector('#wishlist');
+}
+
+const people = [['Maria', 'maria'], ['Jose', 'jose']];
+const temp = {};
+
+test('visiting the site signs you out to the login page; wrong password shows an error', async () => {
+    const page = await newPage();
+    await page.goto(BASE + '/');
+    assert.match(page.url(), /\/login$/);
+    await signIn(page, 'organizer', 'not-the-password');
+    await page.waitForSelector('#error:not([hidden])');
+    assert.match(await page.textContent('#error'), /Wrong username or password/);
+    assert.match(page.url(), /\/login$/);
+});
+
+test('organizer signs in, picks a password, adds partners and sees temporary passwords once', async () => {
+    const page = await newPage();
+    await signIn(page, 'organizer', 'first-time-secret');
+    await page.waitForSelector('#dlg[open]');
+    assert.match(await page.textContent('#dlg-title'), /Choose your own password/);
+    assert.equal(await page.isVisible('#dlg-cancel'), false, 'cannot skip the password change');
+
+    await page.fill('#f-current', 'first-time-secret');
+    await page.fill('#f-new', 'organizer-own-pass');
+    await page.fill('#f-again', 'different-pass');
+    await page.click('#dlg-submit');
+    await page.waitForSelector('#dlg-error:not([hidden])');
+    assert.match(await page.textContent('#dlg-error'), /do not match/);
+    await page.fill('#f-again', 'organizer-own-pass');
+    await page.click('#dlg-submit');
+    await page.waitForSelector('#admin');
+
+    for (const [name, user] of people) {
+        await page.click('#add-partner');
+        await page.fill('#f-name', name);
+        await page.fill('#f-username', user);
+        await page.click('#dlg-submit');
+        await page.waitForSelector('#secret');
+        temp[user] = (await page.textContent('#secret')).trim();
+        assert.match(temp[user], /^[a-z2-9]{10}$/);
+        await page.click('#dlg-submit'); // Done
+        await page.waitForSelector('#dlg:not([open])', { state: 'attached' });
+    }
+    assert.equal(await page.isDisabled('#run-draw'), false, 'organizer + 2 partners = 3 people');
+    assert.equal(await page.locator('#admin tbody tr').count(), 3);
+});
+
+test('partners set a password and write wishlists; the organizer too', async () => {
+    for (const [name, user] of people) {
+        const page = await newPage();
+        await signIn(page, user, temp[user]);
+        await setPassword(page, temp[user], `${user}-private-pass`);
+        await page.click('#add-item');
+        await page.fill('#f-name', `${name}'s <b>gift</b>`);
+        await page.fill('#f-link', 'https://example.com/' + user);
+        await page.fill('#f-price', '$20');
+        await page.click('#dlg-submit');
+        await page.waitForSelector('#wishlist .items li');
+        assert.equal(await page.locator('#wishlist .items b').count(), 0, 'typed text is never turned into markup');
+        assert.equal(await page.isVisible('#admin'), false, 'partners get no organizer panel');
+        assert.match(await page.textContent('#match'), /not been drawn/);
+    }
+    const org = await newPage();
+    await signIn(org, 'organizer', 'organizer-own-pass');
+    await org.waitForSelector('#wishlist');
+    await org.click('#add-item');
+    await org.fill('#f-name', 'Organizer gift');
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#wishlist .items li');
+});
+
+test('after the draw each person reveals exactly one other list, read-only', async () => {
+    const org = await newPage();
+    await signIn(org, 'organizer', 'organizer-own-pass');
+    await org.click('#run-draw');
+    await org.waitForSelector('#redo-draw');
+    const columns = await org.locator('#admin thead th').allTextContents();
+    assert.deepEqual(columns, ['Name', 'Username', 'Wishlist', 'Status', ''], 'organizer table has no match column');
+    assert.equal(await org.locator('#admin tbody').textContent().then(t => /buying|drew|santa|→/i.test(t)), false, 'organizer rows show no matches');
+
+    const seen = [];
+    for (const [user, name] of [['maria', 'Maria'], ['jose', 'Jose'], ['organizer', 'organizer']]) {
+        const page = await newPage();
+        await signIn(page, user, user === 'organizer' ? 'organizer-own-pass' : `${user}-private-pass`);
+        await page.waitForSelector('#show-match');
+        assert.equal(await page.isVisible('#recipient-name'), false, 'hidden until revealed');
+        await page.click('#show-match');
+        await page.waitForSelector('#recipient-name', { state: 'visible' });
+        const target = (await page.textContent('#recipient-name')).trim();
+        assert.notEqual(target.toLowerCase(), name.toLowerCase(), 'not yourself');
+        seen.push(target.toLowerCase());
+        assert.ok(await page.locator('#reveal .items li').count() >= 1, 'their wishlist is shown');
+        assert.equal(await page.locator('#reveal .row-tools').count(), 0, 'no edit buttons on their list');
+        await page.click('#hide-match');
+        assert.equal(await page.isVisible('#recipient-name'), false);
+    }
+    assert.deepEqual(seen.sort(), ['jose', 'maria', 'organizer']);
+});
+
+test('logging out returns to the login page and the back button does not reopen the app', async () => {
+    const page = await newPage();
+    await signIn(page, 'maria', 'maria-private-pass');
+    await page.waitForSelector('#wishlist');
+    await page.click('#logout');
+    await page.waitForURL(/\/login$/);
+    await page.goto(BASE + '/');
+    assert.match(page.url(), /\/login$/);
+});

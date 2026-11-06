@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "sbux-secsanta",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  // The Worker runs first for every request so it can require a login before serving anything private.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "sbux-secsanta",
+      // Replace with the id printed by `npx wrangler d1 create sbux-secsanta` (see README).
+      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ]
+  // Secrets (never put these in this file): ADMIN_USERNAME, ADMIN_PASSWORD. See README.
+}

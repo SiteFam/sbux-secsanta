@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secret Santa · Sign in</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="login-page">
+<div class="login-card">
+    <div class="eyebrow">Partner Secret Santa</div>
+    <h1>Sign <em>in</em></h1>
+    <p class="login-sub">Use the username and password your organizer gave you.</p>
+    <form id="login-form" novalidate>
+        <div class="field">
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </div>
+        <div class="field">
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <p class="dlg-error" id="error" role="alert" hidden></p>
+        <button class="btn" id="submit" type="submit">Sign in</button>
+    </form>
+</div>
+<script src="login.js"></script>
+</body>
+</html>
