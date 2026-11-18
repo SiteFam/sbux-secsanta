@@ -6,6 +6,9 @@ A Secret Santa for the shop, behind a simple username and password login.
 - **Each partner edits only their own wishlist.** No one else can change it, the organizer included.
 - **After the draw**, each partner sees exactly one other person: who they are buying for, and that person's
   wishlist (read-only). It is hidden behind a "Reveal" button so nobody sees it over your shoulder.
+- **Gift budget:** the organizer can set one (like "$25") and everyone sees it on their page.
+- **"Don't match these two" rules:** the organizer can keep two people from drawing each other (couples, or people who
+  already swap gifts). Partners never see the rules.
 - **Nobody can see who drew whom** through the site, not even the organizer. The organizer is a participant too.
 
 Built on the same stack as `Wishlist-Birthday` (Cloudflare Worker + D1 database). No Cloudflare Access needed:
@@ -18,8 +21,9 @@ the Worker handles logins itself.
 - Five wrong passwords for a username locks that username for 15 minutes (so it also stops guessing, but means someone
   who keeps typing the wrong password can lock out a partner for a while; resetting their password clears it).
 - Every page except the login page requires a session. Every API call checks who you are.
-- The draw shuffles everyone into one circle, and each person buys for the next one. Nobody draws themselves, and nobody
-  gets stuck in a two-person swap.
+- The draw picks a random match for everyone. Nobody draws themselves or someone on their "don't match" list, and it avoids
+  two-person swaps (A buys for B and B buys for A) whenever the rules allow. If your rules make a draw impossible
+  (for example, one person ruled out against everyone), it tells you instead of drawing.
 
 **Honest limit:** the matches live in the database. Whoever owns the Cloudflare account can read the `assignments` table
 in the D1 console. The website never shows it to anyone.
@@ -31,7 +35,7 @@ npm install
 npm run db:migrate:local
 printf 'ADMIN_USERNAME=organizer\nADMIN_PASSWORD=pick-something-here\n' > .dev.vars   # never committed
 npm run dev                          # http://localhost:8787
-npm test                             # 25 checks: permissions, login, the draw, and the pages in a real browser
+npm test                             # 33 checks: permissions, login, the draw, budget, rules, and the pages in a real browser
 ```
 
 ## Deploy
@@ -62,13 +66,25 @@ npm test                             # 25 checks: permissions, login, the draw, 
    shown once. Send it to them privately. They choose their own at first sign-in.
 2. Everyone adds gifts to their wishlist.
 3. When everyone is added, press **Draw names** (needs at least 3 people).
-4. Partners sign in, press **Reveal my match**, and shop.
+5. Partners sign in, press **Reveal my match**, and shop.
+
+## Updating a live site
+
+When a change adds a file to `migrations/` (the budget and rules did), apply it **before** deploying:
+
+```sh
+npx wrangler d1 migrations apply DB --remote
+npm run deploy
+```
+
+Migrations only add things, so the old version keeps working until the new one is deployed.
 
 Things that come up:
 
 | Situation | What to do |
 | --- | --- |
 | Someone forgot their password | **Reset password** next to their name. Give them the new temporary one. |
+| A rule added after the draw | It does not change the current draw. It applies the next time you draw. |
 | Someone joins after the draw | The table shows they have no match. Press **Draw again** (everyone gets a new match). |
 | Someone leaves after the draw | **Remove** them. This cancels the draw, so draw again. |
 | Draw again | Everyone gets a *new* match, so tell people to check again. |

@@ -57,10 +57,13 @@ function openDialog({ title, hint, fields, submit = 'Save', onSubmit, cancellabl
         let input;
         if (f.type === 'textarea') {
             input = h('textarea', { id, name: f.name, maxlength: f.maxlength });
+        } else if (f.type === 'select') {
+            input = h('select', { id, name: f.name }, f.options.map(([v, label]) => h('option', { value: v }, label)));
         } else {
             input = h('input', { id, name: f.name, type: f.type || 'text', maxlength: f.maxlength, required: f.required, autocomplete: f.autocomplete || 'off', autocapitalize: 'none', spellcheck: 'false' });
         }
-        input.value = f.value || '';
+        // A dropdown keeps its first option selected unless a value is given; assigning '' would select nothing.
+        if (f.type !== 'select' || f.value) input.value = f.value || '';
         box.append(h('div', { class: 'field' }, h('label', { for: id }, f.label), input, f.help ? h('div', { class: 'help' }, f.help) : null));
     }
 
@@ -166,6 +169,36 @@ function addPartnerDialog() {
     });
 }
 
+function budgetDialog(current) {
+    openDialog({
+        title: 'Gift budget',
+        hint: 'Shown to everyone on their page. Leave it empty to hide it.',
+        fields: [{ name: 'budget', label: 'Budget', value: current, maxlength: 40, help: 'For example: $25, or "$20 to $30".' }],
+        onSubmit: async v => { await api('PUT', '/api/admin/budget', { budget: v.budget }); toast(v.budget ? 'Budget saved' : 'Budget cleared'); }
+    });
+}
+
+function addRuleDialog(users) {
+    const options = users.map(u => [String(u.id), u.name]);
+    openDialog({
+        title: "Don't match these two",
+        hint: 'Neither person will be drawn for the other. Good for couples or people who already exchange gifts. Applies the next time you draw.',
+        fields: [
+            { name: 'a', label: 'First person', type: 'select', options },
+            { name: 'b', label: 'Second person', type: 'select', options: [...options.slice(1), options[0]] }
+        ],
+        submit: 'Add rule',
+        onSubmit: async v => {
+            await api('POST', '/api/admin/exclusions', { a: Number(v.a), b: Number(v.b) });
+            toast('Rule added');
+        }
+    });
+}
+
+async function removeRule(rule) {
+    try { await api('DELETE', `/api/admin/exclusions/${rule.id}`); toast('Rule removed'); await load(); } catch (err) { toast(err.message, true); }
+}
+
 async function resetPassword(u) {
     if (!confirm(`Reset ${u.name}'s password? They will be signed out.`)) return;
     try {
@@ -221,7 +254,9 @@ async function deleteItem(item) {
     try { await api('DELETE', `/api/items/${item.id}`); toast('Deleted'); await load(); } catch (err) { toast(err.message, true); }
 }
 
-function matchSection(draw) {
+const budgetNote = budget => budget ? h('p', { class: 'budget' }, `🎁 Gift budget: ${budget}`) : null;
+
+function matchSection(draw, budget) {
     const panel = h('div', { class: 'panel', id: 'match' });
     if (!draw.done) {
         panel.append(h('h3', {}, 'Your match'), h('p', { class: 'empty' }, 'Names have not been drawn yet. Add your wishlist while you wait!'));
@@ -242,6 +277,7 @@ function matchSection(draw) {
         const toggle = on => { reveal.hidden = !on; show.hidden = on; };
         panel.append(h('h3', {}, 'Your match'), show, reveal);
     }
+    panel.append(budgetNote(budget));
     return h('section', {}, panel);
 }
 
@@ -249,9 +285,26 @@ function wishlistSection(items) {
     return h('section', {}, h('div', { class: 'panel', id: 'wishlist' },
         h('h3', {}, 'Your wishlist'),
         h('p', { class: 'sub' }, 'Only you can change this. Only the person who drew you can see it.'),
+        budgetNote(state.data.budget),
         h('div', { class: 'toolbar' }, h('button', { class: 'btn small', id: 'add-item', type: 'button', onclick: addItemDialog }, '+ Add a gift')),
         giftList(items, { editable: true })
     ));
+}
+
+function rulesBlock(admin) {
+    return h('div', { class: 'rules', id: 'rules' },
+        h('div', { class: 'rules-head' },
+            h('strong', {}, "Don't match these two"),
+            h('button', { class: 'linkbtn', id: 'add-rule', type: 'button', disabled: admin.users.length < 2, onclick: () => addRuleDialog(admin.users) }, '+ Add a rule')
+        ),
+        admin.exclusions.length
+            ? h('ul', { class: 'rule-list' }, admin.exclusions.map(r => h('li', {},
+                `${r.aName} and ${r.bName}`,
+                h('button', { class: 'linkbtn danger', type: 'button', onclick: () => removeRule(r) }, 'Remove')
+            )))
+            : h('p', { class: 'empty' }, 'No rules. Anyone can draw anyone.'),
+        admin.drawDone && admin.exclusions.length ? h('p', { class: 'sub' }, 'Rules apply the next time you draw.') : null
+    );
 }
 
 function adminSection(admin) {
@@ -265,11 +318,13 @@ function adminSection(admin) {
         missing ? h('p', { class: 'dlg-error' }, `${missing} ${missing === 1 ? 'person was' : 'people were'} added after the draw and have no match. Draw again to include them.`) : null,
         h('div', { class: 'toolbar' },
             h('button', { class: 'btn small', id: 'add-partner', type: 'button', onclick: addPartnerDialog }, '+ Add a partner'),
+            h('button', { class: 'btn small ghost', id: 'set-budget', type: 'button', onclick: () => budgetDialog(admin.budget) }, admin.budget ? `Budget: ${admin.budget}` : 'Set gift budget'),
             admin.drawDone
                 ? [h('button', { class: 'btn small ghost', id: 'redo-draw', type: 'button', onclick: () => runDraw(true) }, 'Draw again'),
                    h('button', { class: 'btn small danger', id: 'cancel-draw', type: 'button', onclick: cancelDraw }, 'Cancel draw')]
                 : h('button', { class: 'btn small', id: 'run-draw', type: 'button', disabled: people < 3, onclick: () => runDraw(false) }, '🎲 Draw names')
         ),
+        rulesBlock(admin),
         h('table', { class: 'table' },
             h('thead', {}, h('tr', {}, ['Name', 'Username', 'Wishlist', 'Status', ''].map(t => h('th', {}, t)))),
             h('tbody', {}, admin.users.map(u => h('tr', { 'data-username': u.username },
@@ -287,7 +342,7 @@ function adminSection(admin) {
 }
 
 function render() {
-    const { user, items, draw } = state.data;
+    const { user, items, draw, budget } = state.data;
     $('me').textContent = user.name;
     for (const id of ['me', 'change-pw', 'logout']) $(id).hidden = false;
     $('change-pw').hidden = user.mustChange;
@@ -304,7 +359,7 @@ function render() {
         return;
     }
     $('hero-sub').textContent = `Hi ${user.name}! Here's your match and your wishlist.`;
-    app.replaceChildren(matchSection(draw), wishlistSection(items), ...(state.admin ? [adminSection(state.admin)] : []));
+    app.replaceChildren(matchSection(draw, budget), wishlistSection(items), ...(state.admin ? [adminSection(state.admin)] : []));
 }
 
 async function load() {

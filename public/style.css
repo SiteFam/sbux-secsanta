@@ -157,3 +157,10 @@ main > section:nth-child(even) { background: var(--sand); }
 .secret-pw { font: 700 22px ui-monospace, Menlo, monospace; background: var(--sand); border-radius: 12px; padding: 10px 14px; text-align: center; letter-spacing: .05em; user-select: all; margin: 6px 0 10px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 @media (max-width: 760px) { nav .linkbtn { margin: 0 8px; } }
+.budget { margin-top: 14px; font-weight: 700; color: var(--olive); background: var(--sand); border-radius: 12px; padding: 8px 14px; display: inline-block; }
+.panel > .budget { margin-top: 0; margin-bottom: 12px; }
+.rules { margin: 4px 0 18px; padding: 14px 16px; background: var(--sand); border-radius: 16px; }
+.rules-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.rule-list { list-style: none; }
+.rule-list li { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid rgba(59,74,50,.12); }
+.rules .sub { margin: 8px 0 0; }
