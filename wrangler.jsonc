@@ -15,7 +15,7 @@
       "binding": "DB",
       "database_name": "sbux-secsanta",
       // Replace with the id printed by `npx wrangler d1 create sbux-secsanta` (see README).
-      "database_id": "REPLACE_WITH_DATABASE_ID",
+      "database_id": "a35d9931-173f-46dc-9515-b17f0650ee35",
       "migrations_dir": "migrations"
     }
   ]
