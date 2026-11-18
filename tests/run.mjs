@@ -3,7 +3,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { rmSync, mkdirSync } from 'node:fs';
 
 const PORT = 8798;
-const files = process.env.ONLY ? [process.env.ONLY] : ['tests/api.test.mjs', 'tests/gui.test.mjs'];
+const files = process.env.ONLY ? [process.env.ONLY] : ['tests/api.test.mjs', 'tests/rules.test.mjs', 'tests/gui.test.mjs'];
 let failed = false;
 
 async function runOne(file, n) {

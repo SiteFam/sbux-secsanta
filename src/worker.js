@@ -242,6 +242,18 @@ async function handle(request, env) {
             if (method === 'POST') return resetPassword(env, me, +r[1]);
             throw new HttpError(405, 'Method not allowed');
         }
+        if (path === '/api/admin/budget') {
+            if (method === 'PUT') return setBudget(request, env);
+            throw new HttpError(405, 'Method not allowed');
+        }
+        if (path === '/api/admin/exclusions') {
+            if (method === 'POST') return addExclusion(request, env);
+            throw new HttpError(405, 'Method not allowed');
+        }
+        if ((r = path.match(/^\/api\/admin\/exclusions\/(\d+)$/))) {
+            if (method === 'DELETE') return deleteExclusion(env, +r[1]);
+            throw new HttpError(405, 'Method not allowed');
+        }
         if (path === '/api/admin/draw') {
             if (method === 'POST') return runDraw(request, env);
             if (method === 'DELETE') return clearDraw(env);
@@ -330,10 +342,11 @@ async function state(env, me) {
     const user = { name: me.name, username: me.username, isAdmin: !!me.isAdmin, mustChange: !!me.mustChange };
     if (me.mustChange) return json({ user });
 
-    const [mine, drawn, match] = await env.DB.batch([
+    const [mine, drawn, match, budget] = await env.DB.batch([
         env.DB.prepare('SELECT id, name, link, note, price FROM items WHERE user_id = ? ORDER BY position, id').bind(me.id),
         env.DB.prepare('SELECT 1 AS done FROM assignments LIMIT 1'),
-        env.DB.prepare('SELECT u.id, u.name FROM assignments a JOIN users u ON u.id = a.receiver_id WHERE a.giver_id = ?').bind(me.id)
+        env.DB.prepare('SELECT u.id, u.name FROM assignments a JOIN users u ON u.id = a.receiver_id WHERE a.giver_id = ?').bind(me.id),
+        env.DB.prepare("SELECT value FROM settings WHERE key = 'budget'")
     ]);
     const receiver = match.results[0] || null;
     let recipient = null;
@@ -344,6 +357,7 @@ async function state(env, me) {
     return json({
         user,
         items: mine.results.map(itemRow),
+        budget: budget.results[0]?.value || '',
         draw: { done: drawn.results.length > 0, recipient }
     });
 }
@@ -388,17 +402,24 @@ async function deleteItem(env, me, itemId) {
 
 async function listUsers(env) {
     // Deliberately says only whether someone is IN the draw, never who they drew.
-    const [users, drawn] = await env.DB.batch([
+    const [users, drawn, budget, rules] = await env.DB.batch([
         env.DB.prepare(
             `SELECT u.id, u.username, u.name, u.is_admin AS isAdmin, u.must_change AS mustChange,
                     (SELECT COUNT(*) FROM items i WHERE i.user_id = u.id) AS itemCount,
                     EXISTS (SELECT 1 FROM assignments a WHERE a.giver_id = u.id) AS inDraw
                FROM users u ORDER BY u.name COLLATE NOCASE`
         ),
-        env.DB.prepare('SELECT 1 FROM assignments LIMIT 1')
+        env.DB.prepare('SELECT 1 FROM assignments LIMIT 1'),
+        env.DB.prepare("SELECT value FROM settings WHERE key = 'budget'"),
+        env.DB.prepare(
+            `SELECT e.id, a.name AS aName, b.name AS bName FROM exclusions e
+               JOIN users a ON a.id = e.a_id JOIN users b ON b.id = e.b_id ORDER BY a.name COLLATE NOCASE, b.name COLLATE NOCASE`
+        )
     ]);
     return json({
         drawDone: drawn.results.length > 0,
+        budget: budget.results[0]?.value || '',
+        exclusions: rules.results,
         users: users.results.map(u => ({ ...u, isAdmin: !!u.isAdmin, mustChange: !!u.mustChange, inDraw: !!u.inDraw }))
     });
 }
@@ -441,6 +462,7 @@ async function deleteUser(env, me, id, resetDraw) {
     await env.DB.batch([
         env.DB.prepare('DELETE FROM assignments'),
         env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM exclusions WHERE a_id = ? OR b_id = ?').bind(id, id),
         env.DB.prepare('DELETE FROM items WHERE user_id = ?').bind(id),
         env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id)
     ]);
@@ -456,15 +478,39 @@ function randomBelow(n) {
     }
 }
 
-// Shuffle everyone into one big circle; each person buys for the next. Nobody draws themselves,
-// and nobody is stuck in a two-person swap.
-function drawCircle(ids) {
-    const order = [...ids];
-    for (let i = order.length - 1; i > 0; i--) {
+function shuffled(list) {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
         const j = randomBelow(i + 1);
-        [order[i], order[j]] = [order[j], order[i]];
+        [out[i], out[j]] = [out[j], out[i]];
     }
-    return order.map((giver, i) => [giver, order[(i + 1) % order.length]]);
+    return out;
+}
+
+// Picks a random receiver for every giver. Nobody draws themselves or someone on their "don't match" list.
+// First pass also avoids two-person swaps (A buys for B and B buys for A); if the rules make that impossible,
+// the second pass allows them. Returns null when no valid draw exists.
+function findDraw(ids, banned, allowSwaps) {
+    const givers = shuffled(ids);
+    const taken = new Set();
+    const picked = new Map();
+    let steps = 0;
+    const place = i => {
+        if (i === givers.length) return true;
+        if (++steps > 50000) return false; // a safety net; real groups finish in a handful of steps
+        const giver = givers[i];
+        for (const receiver of shuffled(ids)) {
+            if (receiver === giver || taken.has(receiver) || banned.has(`${giver}:${receiver}`)) continue;
+            if (!allowSwaps && picked.get(receiver) === giver) continue;
+            picked.set(giver, receiver);
+            taken.add(receiver);
+            if (place(i + 1)) return true;
+            picked.delete(giver);
+            taken.delete(receiver);
+        }
+        return false;
+    };
+    return place(0) ? [...picked] : null;
 }
 
 async function runDraw(request, env) {
@@ -472,17 +518,57 @@ async function runDraw(request, env) {
     const drawn = await env.DB.prepare('SELECT 1 FROM assignments LIMIT 1').first();
     if (drawn && body.redo !== true) throw new HttpError(409, 'The draw has already happened');
 
-    const ids = (await env.DB.prepare('SELECT id FROM users').all()).results.map(u => u.id);
+    const [people, rules] = (await env.DB.batch([
+        env.DB.prepare('SELECT id FROM users'),
+        env.DB.prepare('SELECT a_id, b_id FROM exclusions')
+    ])).map(r => r.results);
+    const ids = people.map(u => u.id);
     if (ids.length < 3) throw new HttpError(400, 'You need at least 3 people to draw names');
+
+    const banned = new Set(rules.flatMap(r => [`${r.a_id}:${r.b_id}`, `${r.b_id}:${r.a_id}`]));
+    const result = findDraw(ids, banned, false) || findDraw(ids, banned, true);
+    if (!result) throw new HttpError(400, 'Those "don\'t match" rules leave no way to draw everyone. Remove a rule and try again.');
 
     await env.DB.batch([
         env.DB.prepare('DELETE FROM assignments'),
-        ...drawCircle(ids).map(([giver, receiver]) => env.DB.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)').bind(giver, receiver))
+        ...result.map(([giver, receiver]) => env.DB.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)').bind(giver, receiver))
     ]);
     return json({ ok: true, people: ids.length });
 }
 
 async function clearDraw(env) {
     await env.DB.prepare('DELETE FROM assignments').run();
+    return json({ ok: true });
+}
+
+/* ---------------- Budget and "don't match" rules ---------------- */
+
+async function setBudget(request, env) {
+    const body = await readBody(request);
+    const budget = text(body.budget, 'Budget', 40);
+    if (!budget) await env.DB.prepare("DELETE FROM settings WHERE key = 'budget'").run();
+    else await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('budget', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(budget).run();
+    return json({ ok: true, budget });
+}
+
+async function addExclusion(request, env) {
+    const body = await readBody(request);
+    const [x, y] = [body.a, body.b].map(v => (Number.isInteger(v) ? v : NaN));
+    if (Number.isNaN(x) || Number.isNaN(y)) throw new HttpError(400, 'Pick two people');
+    if (x === y) throw new HttpError(400, 'Pick two different people');
+    const [a, b] = x < y ? [x, y] : [y, x];
+
+    const found = (await env.DB.prepare('SELECT id FROM users WHERE id IN (?, ?)').bind(a, b).all()).results;
+    if (found.length !== 2) throw new HttpError(404, 'No such person');
+    const count = await env.DB.prepare('SELECT COUNT(*) AS n FROM exclusions').first();
+    if (count.n >= 200) throw new HttpError(400, 'That is plenty of rules');
+    const res = await env.DB.prepare('INSERT INTO exclusions (a_id, b_id) VALUES (?, ?) ON CONFLICT DO NOTHING').bind(a, b).run();
+    if (!res.meta.changes) throw new HttpError(409, 'That rule already exists');
+    return json({ id: res.meta.last_row_id }, 201);
+}
+
+async function deleteExclusion(env, id) {
+    const res = await env.DB.prepare('DELETE FROM exclusions WHERE id = ?').bind(id).run();
+    if (!res.meta.changes) throw new HttpError(404, 'No such rule');
     return json({ ok: true });
 }

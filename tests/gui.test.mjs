@@ -73,6 +73,20 @@ test('organizer signs in, picks a password, adds partners and sees temporary pas
         await page.click('#dlg-submit'); // Done
         await page.waitForSelector('#dlg:not([open])', { state: 'attached' });
     }
+    // Gift budget: set from the organizer panel.
+    await page.click('#set-budget');
+    await page.fill('#f-budget', '$25');
+    await page.click('#dlg-submit');
+    await page.waitForSelector('#set-budget:has-text("Budget: $25")');
+
+    // "Don't match" rule: add one, see it listed, remove it again (with only 3 people a rule would make the draw impossible).
+    await page.click('#add-rule');
+    await page.click('#dlg-submit');
+    await page.waitForSelector('#rules .rule-list li');
+    assert.match(await page.textContent('#rules .rule-list li'), / and /);
+    await page.click('#rules .rule-list li button');
+    await page.waitForSelector('#rules .empty');
+
     assert.equal(await page.isDisabled('#run-draw'), false, 'organizer + 2 partners = 3 people');
     assert.equal(await page.locator('#admin tbody tr').count(), 3);
 });
@@ -90,6 +104,8 @@ test('partners set a password and write wishlists; the organizer too', async () 
         await page.waitForSelector('#wishlist .items li');
         assert.equal(await page.locator('#wishlist .items b').count(), 0, 'typed text is never turned into markup');
         assert.equal(await page.isVisible('#admin'), false, 'partners get no organizer panel');
+        assert.match(await page.textContent('#wishlist'), /Gift budget: \$25/, 'everyone sees the budget');
+        assert.match(await page.textContent('#match'), /Gift budget: \$25/);
         assert.match(await page.textContent('#match'), /not been drawn/);
     }
     const org = await newPage();
