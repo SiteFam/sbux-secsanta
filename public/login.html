@@ -3,19 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Sign in · Holiday Headquarters</title>
+<title>Sign in · Holiday HQ</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
-<body class="login-page">
-<div class="login-card">
-    <div class="eyebrow">☕ Holiday Headquarters</div>
-    <h1>Sign <em>in</em></h1>
-    <p class="login-sub">Use the username and password your organizer gave you.</p>
-    <form id="login-form" novalidate>
+<body>
+
+<header class="masthead">
+    <div class="wrap">
+        <div class="masthead-top"><span class="wordmark">Holiday HQ</span></div>
+        <h1>Sign in</h1>
+        <p class="lede">Use the username and password your organizer gave you.</p>
+    </div>
+</header>
+
+<main class="wrap page">
+    <form id="login-form" class="panel login-form" novalidate>
         <div class="field">
             <label for="username">Username</label>
             <input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
@@ -27,7 +33,12 @@
         <p class="dlg-error" id="error" role="alert" hidden></p>
         <button class="btn" id="submit" type="submit">Sign in</button>
     </form>
-</div>
+</main>
+
+<footer class="site-footer">
+    <div class="wrap"><p>North Pole Operations · Christmas 2026</p></div>
+</footer>
+
 <script src="/login.js"></script>
 </body>
 </html>

@@ -254,7 +254,7 @@ async function deleteItem(item) {
     try { await api('DELETE', `/api/items/${item.id}`); toast('Deleted'); await load(); } catch (err) { toast(err.message, true); }
 }
 
-const budgetNote = budget => budget ? h('p', { class: 'budget' }, `🎁 Gift budget: ${budget}`) : null;
+const budgetNote = budget => budget ? h('p', { class: 'budget' }, `Gift budget: ${budget}`) : null;
 
 function matchSection(draw, budget) {
     const panel = h('div', { class: 'panel', id: 'match' });
@@ -272,7 +272,7 @@ function matchSection(draw, budget) {
         );
         const show = h('div', { id: 'cover' },
             h('p', { class: 'sub' }, 'Your match is ready. Make sure nobody is looking over your shoulder.'),
-            h('button', { class: 'btn', id: 'show-match', type: 'button', onclick: () => toggle(true) }, '🎁 Reveal my match')
+            h('button', { class: 'btn', id: 'show-match', type: 'button', onclick: () => toggle(true) }, 'Reveal my match')
         );
         const toggle = on => { reveal.hidden = !on; show.hidden = on; };
         panel.append(h('h3', {}, 'Your match'), show, reveal);
@@ -324,7 +324,7 @@ function adminSection(admin) {
             admin.drawDone
                 ? [h('button', { class: 'btn small ghost', id: 'redo-draw', type: 'button', onclick: () => runDraw(true) }, 'Draw again'),
                    h('button', { class: 'btn small danger', id: 'cancel-draw', type: 'button', onclick: cancelDraw }, 'Cancel draw')]
-                : h('button', { class: 'btn small', id: 'run-draw', type: 'button', disabled: people < 3, onclick: () => runDraw(false) }, '🎲 Draw names')
+                : h('button', { class: 'btn small', id: 'run-draw', type: 'button', disabled: people < 3, onclick: () => runDraw(false) }, 'Draw names')
         ),
         rulesBlock(admin),
         h('table', { class: 'table' },
@@ -345,7 +345,7 @@ function adminSection(admin) {
 
 function render() {
     const { user, items, draw, budget } = state.data;
-    $('me').textContent = user.name;
+    $('me').textContent = `Signed in as ${user.name}`;
     for (const id of ['me', 'change-pw', 'logout']) $(id).hidden = false;
     $('change-pw').hidden = user.mustChange;
 

@@ -79,7 +79,7 @@ test('the organizer account is created from the deployment secrets, then must pi
 
 test('signed in, every section of the site loads', async () => {
     const pages = {
-        '/': 'Holiday Headquarters', '/secret-santa/': 'Secret Santa', '/12-days/': '12 Days of Christmas',
+        '/': 'Holiday HQ', '/secret-santa/': 'Secret Santa', '/12-days/': '12 Days of Christmas',
         '/brewonce/': 'Brewoncé', '/announcements/': 'Announcements', '/gallery/': 'Gallery', '/games/': 'Games'
     };
     for (const [p, title] of Object.entries(pages)) {

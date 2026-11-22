@@ -13,8 +13,8 @@ and links to each section:
 | `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
 | `/games` | Holiday games and activities | `public/games/index.html` |
 
-Every page, the login page included, shares one cozy Christmas coffee-shop theme in `public/style.css`. The colors
-live at the top of that file. The countdown is `public/countdown.js` (it counts to midnight on December 25 in each
+Every page, the login page included, shares one stylesheet, `public/style.css`: the same green header band with a
+candy-cane stripe, Alegreya headings and plain system text. The colors live at the top of that file. The countdown is `public/countdown.js` (it counts to midnight on December 25 in each
 viewer's own time zone).
 The site's security headers (`public/_headers`) block inline `<script>` and `<style>`, so put scripts and styles in their own files.
 
