@@ -169,13 +169,13 @@ test('signing in without a destination lands on the homepage, which links to eve
     for (const href of links.slice(1)) {
         await page.goto(BASE + href);
         assert.equal(await page.locator('h1').count(), 1, href);
-        await page.click('a.back');
+        await page.click('.topbar a.brand');
         await page.waitForURL(BASE + '/');
     }
 
     await page.click('a.card[href="/secret-santa/"]');
     await page.waitForSelector('#wishlist');
-    await page.click('#home-link');
+    await page.click('.topbar a.brand');
     await page.waitForURL(BASE + '/');
 });
 
