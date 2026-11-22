@@ -13,8 +13,9 @@ and links to each section:
 | `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
 | `/games` | Holiday games and activities | `public/games/index.html` |
 
-The homepage and section pages share `public/holiday.css`; the countdown is `public/countdown.js` (it counts to midnight
-on December 25 in each viewer's own time zone). Secret Santa and the login page use `public/style.css`.
+Every page, the login page included, shares one cozy Christmas coffee-shop theme in `public/style.css`. The colors
+live at the top of that file. The countdown is `public/countdown.js` (it counts to midnight on December 25 in each
+viewer's own time zone).
 The site's security headers (`public/_headers`) block inline `<script>` and `<style>`, so put scripts and styles in their own files.
 
 **Every page needs a sign-in**, the homepage included. Opening a page while signed out goes to the login page and then

@@ -27,7 +27,7 @@ let admin;
 test('nothing private is reachable without logging in', async () => {
     assert.equal((await call(null, 'GET', '/api/state')).status, 401);
     assert.equal((await call(null, 'GET', '/api/admin/users')).status, 401);
-    for (const p of ['/', '/index.html', '/countdown.js', '/holiday.css', '/secret-santa/app.js', '/secret-santa/index.html']) {
+    for (const p of ['/', '/index.html', '/countdown.js', '/secret-santa/app.js', '/secret-santa/index.html']) {
         const r = await call(null, 'GET', p);
         assert.equal(r.status, 302, p);
         assert.equal(r.res.headers.get('location'), '/login');
@@ -79,13 +79,16 @@ test('the organizer account is created from the deployment secrets, then must pi
 
 test('signed in, every section of the site loads', async () => {
     const pages = {
-        '/': 'Holiday Headquarters', '/secret-santa/': 'Partner Secret Santa', '/12-days/': '12 Days of Christmas',
+        '/': 'Holiday Headquarters', '/secret-santa/': 'Secret Santa', '/12-days/': '12 Days of Christmas',
         '/brewonce/': 'Brewoncé', '/announcements/': 'Announcements', '/gallery/': 'Gallery', '/games/': 'Games'
     };
     for (const [p, title] of Object.entries(pages)) {
         const res = await fetch(BASE + p, { headers: { cookie: admin }, redirect: 'manual' });
         assert.equal(res.status, 200, p);
-        assert.match(await res.text(), new RegExp(`<title>[^<]*${title}`), p);
+        const html = await res.text();
+        assert.match(html, new RegExp(`<title>[^<]*${title}`), p);
+        // One theme for the whole site: every page uses the same stylesheet and nothing else.
+        assert.deepEqual([...html.matchAll(/rel="stylesheet" href="([^"]+)"/g)].map(m => m[1]).filter(h => !h.startsWith('https://fonts.')), ['/style.css'], p);
     }
     // Without the trailing slash you are sent to the folder, so the page's own files still load.
     const bare = await fetch(BASE + '/secret-santa', { headers: { cookie: admin }, redirect: 'manual' });
