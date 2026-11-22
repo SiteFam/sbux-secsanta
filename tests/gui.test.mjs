@@ -10,14 +10,15 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-const newPage = async () => {
-    const page = await (await browser.newContext()).newPage();
+const newPage = async (options = {}) => {
+    const page = await (await browser.newContext(options)).newPage();
     page.on('dialog', d => d.accept()); // confirm() prompts
     return page;
 };
 
-async function signIn(page, username, password) {
-    await page.goto(BASE + '/login');
+// Signs in from the login page. By default it asks to come back to Secret Santa, like following a link to it would.
+async function signIn(page, username, password, next = '/secret-santa/') {
+    await page.goto(BASE + (next ? `/login?next=${encodeURIComponent(next)}` : '/login'));
     await page.fill('#username', username);
     await page.fill('#password', password);
     await page.click('#submit');
@@ -39,7 +40,7 @@ test('visiting the site signs you out to the login page; wrong password shows an
     const page = await newPage();
     await page.goto(BASE + '/');
     assert.match(page.url(), /\/login$/);
-    await signIn(page, 'organizer', 'not-the-password');
+    await signIn(page, 'organizer', 'not-the-password', null);
     await page.waitForSelector('#error:not([hidden])');
     assert.match(await page.textContent('#error'), /Wrong username or password/);
     assert.match(page.url(), /\/login$/);
@@ -61,6 +62,7 @@ test('organizer signs in, picks a password, adds partners and sees temporary pas
     await page.fill('#f-again', 'organizer-own-pass');
     await page.click('#dlg-submit');
     await page.waitForSelector('#admin');
+    assert.doesNotMatch(await page.textContent('#match'), /null|undefined/, 'no stray text before a budget is set');
 
     for (const [name, user] of people) {
         await page.click('#add-partner');
@@ -153,4 +155,69 @@ test('logging out returns to the login page and the back button does not reopen 
     await page.waitForURL(/\/login$/);
     await page.goto(BASE + '/');
     assert.match(page.url(), /\/login$/);
+});
+
+test('signing in without a destination lands on the homepage, which links to every section', async () => {
+    const page = await newPage();
+    await signIn(page, 'maria', 'maria-private-pass', null);
+    await page.waitForURL(BASE + '/');
+    assert.match(await page.textContent('h1'), /most wonderful time of the year/);
+    const links = await page.locator('.cards a.card').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    assert.deepEqual(links, ['/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/games/']);
+    assert.match(await page.textContent('.latest'), /Brewoncé has officially arrived!/);
+
+    for (const href of links.slice(1)) {
+        await page.goto(BASE + href);
+        assert.equal(await page.locator('h1').count(), 1, href);
+        await page.click('a.back');
+        await page.waitForURL(BASE + '/');
+    }
+
+    await page.click('a.card[href="/secret-santa/"]');
+    await page.waitForSelector('#wishlist');
+    await page.click('#home-link');
+    await page.waitForURL(BASE + '/');
+});
+
+test('opening a section while signed out comes back to it after signing in; outside addresses are ignored', async () => {
+    const page = await newPage();
+    await page.goto(BASE + '/secret-santa/');
+    assert.match(page.url(), /\/login\?next=%2Fsecret-santa%2F$/);
+    await page.fill('#username', 'jose');
+    await page.fill('#password', 'jose-private-pass');
+    await page.click('#submit');
+    await page.waitForURL(BASE + '/secret-santa/');
+    await page.waitForSelector('#wishlist');
+
+    for (const next of ['https://evil.example/', '//evil.example/', '/\\evil.example/', 'javascript:alert(1)']) {
+        const other = await newPage();
+        await signIn(other, 'jose', 'jose-private-pass', next);
+        await other.waitForURL(BASE + '/');
+    }
+});
+
+test('the countdown counts to Christmas Day, then says Merry Christmas', async () => {
+    const at = async iso => {
+        const page = await newPage({ timezoneId: 'America/Los_Angeles' });
+        await page.clock.setFixedTime(new Date(iso));
+        await signIn(page, 'maria', 'maria-private-pass', null);
+        await page.waitForURL(BASE + '/');
+        await page.waitForFunction(() => !document.getElementById('countdown-done').hidden || document.getElementById('cd-days').textContent !== '--');
+        return page;
+    };
+    const read = page => page.$$eval('#countdown-running .unit', us => us.map(u => u.textContent.trim().replace(/\s+/g, ' ')));
+
+    let page = await at('2026-11-22T09:30:15-08:00');
+    assert.deepEqual(await read(page), ['32Days', '14Hours', '29Minutes', '45Seconds']);
+    assert.equal(await page.getAttribute('#countdown', 'aria-label'), '32 days until Christmas');
+
+    page = await at('2026-12-24T23:58:59-08:00');
+    assert.deepEqual(await read(page), ['0Days', '00Hours', '01Minute', '01Second']);
+
+    page = await at('2026-12-25T10:00:00-08:00');
+    assert.equal(await page.isVisible('#countdown-running'), false);
+    assert.match(await page.textContent('#countdown-done'), /Merry Christmas!/);
+
+    page = await at('2026-12-26T00:00:00-08:00');
+    assert.equal(await page.textContent('#cd-days'), '364', 'after Christmas it counts to next year');
 });

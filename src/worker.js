@@ -197,7 +197,11 @@ async function handle(request, env) {
             if ((path === '/login' || path === '/login.html') && (await currentUser(request, env))) return redirect('/');
             return env.ASSETS.fetch(request);
         }
-        if (!(await currentUser(request, env))) return redirect('/login');
+        if (!(await currentUser(request, env))) {
+            // For a page (not a file like app.js), remember it so signing in comes back here.
+            const isPage = path !== '/' && !/\.[a-z0-9]+$/i.test(path);
+            return redirect(isPage ? `/login?next=${encodeURIComponent(path)}` : '/login');
+        }
         return env.ASSETS.fetch(request);
     }
 
@@ -277,7 +281,7 @@ async function login(request, env, url) {
         throw new HttpError(429, 'Too many tries. Wait 15 minutes and try again.');
     }
 
-    let user = await env.DB.prepare('SELECT id, pw_hash FROM users WHERE username = ?').bind(name).first();
+    let user = await env.DB.prepare('SELECT id, pw_hash, must_change FROM users WHERE username = ?').bind(name).first();
     let ok = false;
     if (user) {
         ok = await checkPassword(password, user.pw_hash);
@@ -285,7 +289,7 @@ async function login(request, env, url) {
         // The organizer's very first login: create their account from the deployment secrets.
         await env.DB.prepare('INSERT INTO users (username, name, pw_hash, is_admin, must_change) VALUES (?, ?, ?, 1, 1)')
             .bind(name, name, await hashPassword(password)).run();
-        user = await env.DB.prepare('SELECT id FROM users WHERE username = ?').bind(name).first();
+        user = await env.DB.prepare('SELECT id, must_change FROM users WHERE username = ?').bind(name).first();
         ok = true;
     } else {
         await checkPassword(password, DUMMY_HASH);
@@ -296,7 +300,8 @@ async function login(request, env, url) {
         throw new HttpError(401, 'Wrong username or password');
     }
     await env.DB.prepare('DELETE FROM login_failures WHERE key = ?').bind(userKey).run();
-    return json({ ok: true }, 200, { 'set-cookie': await startSession(env, url, user.id) });
+    // mustChange tells the login page to go straight to the "choose your own password" step.
+    return json({ ok: true, mustChange: !!user.must_change }, 200, { 'set-cookie': await startSession(env, url, user.id) });
 }
 
 async function isFirstAdminLogin(env, name, password) {

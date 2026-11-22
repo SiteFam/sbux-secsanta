@@ -32,7 +32,7 @@ async function api(method, path, body) {
         body: body ? JSON.stringify(body) : undefined
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401) { location.href = '/login'; throw new Error('Signed out'); }
+    if (res.status === 401) { location.href = '/login?next=/secret-santa/'; throw new Error('Signed out'); }
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
 }
@@ -277,7 +277,9 @@ function matchSection(draw, budget) {
         const toggle = on => { reveal.hidden = !on; show.hidden = on; };
         panel.append(h('h3', {}, 'Your match'), show, reveal);
     }
-    panel.append(budgetNote(budget));
+    // append() would print a missing budget as the word "null", so only add it when there is one.
+    const note = budgetNote(budget);
+    if (note) panel.append(note);
     return h('section', {}, panel);
 }
 
