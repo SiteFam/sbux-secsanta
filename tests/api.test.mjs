@@ -27,10 +27,16 @@ let admin;
 test('nothing private is reachable without logging in', async () => {
     assert.equal((await call(null, 'GET', '/api/state')).status, 401);
     assert.equal((await call(null, 'GET', '/api/admin/users')).status, 401);
-    for (const p of ['/', '/index.html', '/app.js']) {
+    for (const p of ['/', '/index.html', '/countdown.js', '/holiday.css', '/secret-santa/app.js', '/secret-santa/index.html']) {
         const r = await call(null, 'GET', p);
         assert.equal(r.status, 302, p);
         assert.equal(r.res.headers.get('location'), '/login');
+    }
+    // Pages remember where you were headed, so signing in takes you back there.
+    for (const p of ['/secret-santa/', '/secret-santa', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/games/']) {
+        const r = await call(null, 'GET', p);
+        assert.equal(r.status, 302, p);
+        assert.equal(r.res.headers.get('location'), `/login?next=${encodeURIComponent(p)}`);
     }
     assert.equal((await fetch(BASE + '/login')).status, 200);
     assert.equal((await fetch(BASE + '/style.css')).status, 200);
@@ -50,7 +56,10 @@ test('wrong logins fail with one generic message', async () => {
 });
 
 test('the organizer account is created from the deployment secrets, then must pick a new password', async () => {
-    const cookie = await login('ORGANIZER', ORG_FIRST); // usernames are not case-sensitive
+    const first = await call(null, 'POST', '/api/login', { username: 'ORGANIZER', password: ORG_FIRST }); // usernames are not case-sensitive
+    assert.equal(first.status, 200);
+    assert.equal(first.data.mustChange, true, 'the login page is told to go to the password step');
+    const cookie = first.cookie;
     const s = (await call(cookie, 'GET', '/api/state')).data;
     assert.equal(s.user.mustChange, true);
     assert.equal(s.items, undefined, 'nothing else is returned until the password is changed');
@@ -68,8 +77,25 @@ test('the organizer account is created from the deployment secrets, then must pi
     assert.equal((await call(null, 'POST', '/api/login', { username: 'organizer', password: ORG_FIRST })).status, 401, 'the secret no longer works');
 });
 
+test('signed in, every section of the site loads', async () => {
+    const pages = {
+        '/': 'Holiday Headquarters', '/secret-santa/': 'Partner Secret Santa', '/12-days/': '12 Days of Christmas',
+        '/brewonce/': 'Brewoncé', '/announcements/': 'Announcements', '/gallery/': 'Gallery', '/games/': 'Games'
+    };
+    for (const [p, title] of Object.entries(pages)) {
+        const res = await fetch(BASE + p, { headers: { cookie: admin }, redirect: 'manual' });
+        assert.equal(res.status, 200, p);
+        assert.match(await res.text(), new RegExp(`<title>[^<]*${title}`), p);
+    }
+    // Without the trailing slash you are sent to the folder, so the page's own files still load.
+    const bare = await fetch(BASE + '/secret-santa', { headers: { cookie: admin }, redirect: 'manual' });
+    assert.ok([301, 302, 307, 308].includes(bare.status), `status ${bare.status}`);
+    assert.equal(new URL(bare.headers.get('location'), BASE).pathname, '/secret-santa/');
+});
+
 test('the session cookie is HttpOnly and SameSite=Strict', async () => {
     const r = await call(null, 'POST', '/api/login', { username: 'organizer', password: ORG_PW });
+    assert.equal(r.data.mustChange, false);
     assert.match(r.setCookie, /HttpOnly/);
     assert.match(r.setCookie, /SameSite=Strict/);
 });

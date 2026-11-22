@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Partner Secret Santa</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header>
+    <span class="brand">🎁 Partner Secret Santa</span>
+    <nav>
+        <a href="/" id="home-link">← Holiday HQ</a>
+        <span class="me" id="me" hidden></span>
+        <button class="linkbtn" id="change-pw" type="button" hidden>Change password</button>
+        <button class="linkbtn" id="logout" type="button" hidden>Log out</button>
+    </nav>
+</header>
+
+<div class="hero">
+    <div class="eyebrow">Shh… it's a secret</div>
+    <h1 id="hero-title">Secret <em>Santa</em></h1>
+    <p id="hero-sub"></p>
+</div>
+<div class="tile-border" aria-hidden="true"></div>
+
+<main id="app"></main>
+
+<footer><p>Only you can see who you drew. Keep it a surprise. 🤫</p></footer>
+
+<dialog id="dlg" aria-labelledby="dlg-title">
+    <form id="dlg-form" novalidate>
+        <h3 id="dlg-title"></h3>
+        <p class="dlg-hint" id="dlg-hint" hidden></p>
+        <div id="dlg-fields"></div>
+        <p class="dlg-error" id="dlg-error" role="alert" hidden></p>
+        <div class="dlg-actions">
+            <button type="button" class="btn small ghost" id="dlg-cancel">Cancel</button>
+            <button type="submit" class="btn small" id="dlg-submit">Save</button>
+        </div>
+    </form>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="/secret-santa/app.js"></script>
+</body>
+</html>

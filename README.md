@@ -1,6 +1,26 @@
-# Partner Secret Santa
+# Holiday Headquarters
 
-A Secret Santa for the shop, behind a simple username and password login.
+The shop's Christmas site, behind a simple username and password login. The homepage counts down to Christmas
+and links to each section:
+
+| Address | What's there | File |
+| --- | --- | --- |
+| `/` | Christmas homepage with the countdown | `public/index.html` |
+| `/secret-santa` | Secret Santa assignments and wishlists | `public/secret-santa/` |
+| `/12-days` | 12 Days of Christmas | `public/12-days/index.html` |
+| `/brewonce` | Brewoncé's updates | `public/brewonce/index.html` |
+| `/announcements` | Workplace announcements | `public/announcements/index.html` |
+| `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
+| `/games` | Holiday games and activities | `public/games/index.html` |
+
+The homepage and section pages share `public/holiday.css`; the countdown is `public/countdown.js` (it counts to midnight
+on December 25 in each viewer's own time zone). Secret Santa and the login page use `public/style.css`.
+The site's security headers (`public/_headers`) block inline `<script>` and `<style>`, so put scripts and styles in their own files.
+
+**Every page needs a sign-in**, the homepage included. Opening a page while signed out goes to the login page and then
+straight back to that page. Someone signing in with a temporary password is sent to Secret Santa to choose their own first.
+
+## Secret Santa
 
 - **Everyone** gets a username and password from the organizer, and picks their own password at first sign-in.
 - **Each partner edits only their own wishlist.** No one else can change it, the organizer included.
@@ -34,8 +54,8 @@ in the D1 console. The website never shows it to anyone.
 npm install
 npm run db:migrate:local
 printf 'ADMIN_USERNAME=organizer\nADMIN_PASSWORD=pick-something-here\n' > .dev.vars   # never committed
-npm run dev                          # http://localhost:8787
-npm test                             # 33 checks: permissions, login, the draw, budget, rules, and the pages in a real browser
+npm run dev                          # http://localhost:8787 (Secret Santa is at /secret-santa)
+npm test                             # 37 checks: permissions, login, the draw, budget, rules, and the pages in a real browser
 ```
 
 ## Deploy
