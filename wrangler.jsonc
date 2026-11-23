@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "sbux-secsanta",
+  // The Worker's name is the first part of its web address: holiday-hq.<your-subdomain>.workers.dev.
+  // It must match the Worker's name in the Cloudflare dashboard (see "Renaming the Worker" in the README).
+  "name": "holiday-hq",
   "main": "src/worker.js",
   "compatibility_date": "2026-10-01",
   // The Worker runs first for every request so it can require a login before serving anything private.

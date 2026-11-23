@@ -82,8 +82,25 @@ npm test                             # 42 checks: permissions, login, the draw, 
    The first time you sign in with these, the site creates your account and makes you choose a real password.
    After that the secrets are no longer used (you can delete them).
 
-3. **Deploy**: `npm run deploy` (or connect the repo under Workers & Pages). You get a `*.workers.dev` address,
-   or add a custom domain in the dashboard.
+3. **Deploy**: `npm run deploy` (or connect the repo under Workers & Pages). You get the address
+   `holiday-hq.<your-subdomain>.workers.dev` (the Worker's `name` in `wrangler.jsonc`), or add a custom domain in the dashboard.
+
+### Renaming the Worker
+
+The Worker used to be called `sbux-secsanta`. The name is part of the web address, so it is now `holiday-hq`. On a
+Cloudflare account that still has the old Worker, do this once:
+
+1. In the Cloudflare dashboard, open **Workers & Pages**, then the `sbux-secsanta` Worker, then **Settings**, and change
+   its name to `holiday-hq`. It stays the same Worker, with the same database connection and secrets. The address
+   changes to `holiday-hq.<your-subdomain>.workers.dev`. Open the old address afterwards to check it no longer works.
+2. Then deploy this version (merge it, or run `npm run deploy`).
+
+If you deploy with `npm run deploy` before renaming, Cloudflare creates a **second** Worker called `holiday-hq`.
+The old `sbux-secsanta` Worker keeps running at the old address and reads the same database. Delete it with
+`npx wrangler delete --name sbux-secsanta`.
+
+Also check **Your subdomain** on the Workers & Pages overview page. It is the middle part of every `workers.dev` address, so
+make sure it doesn't name the company either.
 
 ## Running the Secret Santa
 
