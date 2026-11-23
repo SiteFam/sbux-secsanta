@@ -3,47 +3,83 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Holiday HQ</title>
+<title>Holiday Headquarters</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
-<header class="masthead home-masthead">
-    <div class="wrap">
-        <div class="masthead-top"><a class="wordmark" href="/">Holiday HQ</a></div>
+<header class="hero">
+    <div class="wrap wide">
+        <div class="eyebrow">☕ Holiday Headquarters</div>
         <h1>It's the most wonderful time of the year.</h1>
-        <p class="lede">Everything happening this Christmas, all in one place.</p>
-        <p class="countdown" id="countdown" role="timer">Christmas is coming.</p>
+        <p class="lede">Welcome to our holiday headquarters! Your one-stop destination for everything happening this Christmas.</p>
+
+        <div class="countdown" id="countdown" role="timer">
+            <div id="countdown-running">
+                <p class="countdown-label">Countdown to Christmas 🎄</p>
+                <div class="countdown-units">
+                    <div class="unit"><span class="num" id="cd-days">--</span><span class="lbl" id="cd-days-label">Days</span></div>
+                    <div class="unit"><span class="num" id="cd-hours">--</span><span class="lbl" id="cd-hours-label">Hours</span></div>
+                    <div class="unit"><span class="num" id="cd-minutes">--</span><span class="lbl" id="cd-minutes-label">Minutes</span></div>
+                    <div class="unit"><span class="num" id="cd-seconds">--</span><span class="lbl" id="cd-seconds-label">Seconds</span></div>
+                </div>
+            </div>
+            <p class="countdown-done" id="countdown-done" hidden>Merry Christmas! 🎄🎁</p>
+        </div>
     </div>
 </header>
 
-<main class="wrap page home">
-    <section aria-labelledby="menu-title">
-        <h2 id="menu-title">What's happening</h2>
-        <ul class="menu">
-            <li><a href="/secret-santa/"><span class="name">Secret Santa</span><span class="desc">See who you're buying for and keep your wishlist up to date.</span></a></li>
-            <li><a href="/12-days/"><span class="name">12 Days of Christmas</span><span class="desc">A little surprise every day for twelve days.</span></a></li>
-            <li><a href="/brewonce/"><span class="name">Brewoncé's Corner</span><span class="desc">Reports straight from the elf himself.</span></a></li>
-            <li><a href="/announcements/"><span class="name">Announcements</span><span class="desc">Reminders and dates to know.</span></a></li>
-            <li><a href="/gallery/"><span class="name">Gallery</span><span class="desc">Photos from the season.</span></a></li>
-        </ul>
-    </section>
+<main class="wrap wide home-body">
+    <h2 class="section-title">🎁 Holiday Headquarters</h2>
 
-    <aside class="news" aria-labelledby="news-title">
-        <h2 id="news-title">From the North Pole</h2>
-        <p class="date"><time datetime="2026-11-22">November 22</time></p>
+    <div class="cards">
+        <a class="card" href="/secret-santa/">
+            <span class="card-icon" aria-hidden="true">🎅</span>
+            <h3>Secret Santa</h3>
+            <p>Your gift exchange headquarters.</p>
+            <span class="explore">Explore →</span>
+        </a>
+        <a class="card" href="/12-days/">
+            <span class="card-icon" aria-hidden="true">🎄</span>
+            <h3>12 Days of Christmas</h3>
+            <p>Daily surprises, activities, and fun.</p>
+            <span class="explore">Explore →</span>
+        </a>
+        <a class="card" href="/brewonce/">
+            <span class="card-icon" aria-hidden="true">🧝</span>
+            <h3>Brewoncé's Corner</h3>
+            <p>Reports straight from the elf himself.</p>
+            <span class="explore">Explore →</span>
+        </a>
+        <a class="card" href="/announcements/">
+            <span class="card-icon" aria-hidden="true">📢</span>
+            <h3>Announcements</h3>
+            <p>Updates, reminders, and important dates.</p>
+            <span class="explore">Explore →</span>
+        </a>
+        <a class="card" href="/gallery/">
+            <span class="card-icon" aria-hidden="true">📸</span>
+            <h3>Gallery</h3>
+            <p>Christmas pictures and memories.</p>
+            <span class="explore">Explore →</span>
+        </a>
+    </div>
+
+    <section class="latest" aria-labelledby="latest-title">
+        <h2 id="latest-title">📜 Latest from the North Pole</h2>
+        <time datetime="2026-11-22">November 22, 2026</time>
         <h3>Brewoncé has officially arrived!</h3>
         <p>The holiday season is officially underway. Keep an eye out for updates from our resident elf.</p>
-        <p class="more"><a href="/announcements/">All announcements</a></p>
-    </aside>
+    </section>
 </main>
 
 <footer class="site-footer">
-    <div class="wrap"><p>North Pole Operations · Christmas 2026</p></div>
+    <p class="made">Made with Christmas spirit ❤️</p>
+    <p>© 2026 North Pole Operations</p>
 </footer>
 
 <script src="/countdown.js"></script>

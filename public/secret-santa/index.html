@@ -3,37 +3,40 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Secret Santa · Holiday HQ</title>
+<title>Secret Santa · Holiday Headquarters</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 
-<header class="masthead">
+<header class="topbar">
     <div class="wrap">
-        <div class="masthead-top">
-            <a class="wordmark" href="/">Holiday HQ</a>
-            <nav class="account" aria-label="Your account">
-                <span id="me" hidden></span>
-                <button class="linkbtn" id="change-pw" type="button" hidden>Change password</button>
-                <button class="linkbtn" id="logout" type="button" hidden>Log out</button>
-            </nav>
-        </div>
-        <h1>Secret Santa</h1>
-        <p class="lede" id="hero-sub"></p>
+        <a class="brand" href="/">☕ Holiday HQ</a>
+        <nav>
+            <span class="me" id="me" hidden></span>
+            <button class="linkbtn" id="change-pw" type="button" hidden>Change password</button>
+            <button class="linkbtn" id="logout" type="button" hidden>Log out</button>
+        </nav>
     </div>
 </header>
 
-<main id="app" class="wrap page"></main>
+<div class="hero">
+    <div class="wrap">
+        <div class="eyebrow">🎅 Shh… it's a secret</div>
+        <h1 id="hero-title">Secret <em>Santa</em></h1>
+        <p class="lede" id="hero-sub"></p>
+    </div>
+</div>
+
+<main id="app"></main>
 
 <footer class="site-footer">
-    <div class="wrap">
-        <p class="note">Only you can see who you drew. Keep it a surprise.</p>
-        <p>North Pole Operations · Christmas 2026</p>
-    </div>
+    <p class="footer-note">Only you can see who you drew. Keep it a surprise. 🤫</p>
+    <p class="made">Made with Christmas spirit ❤️</p>
+    <p>© 2026 North Pole Operations</p>
 </footer>
 
 <dialog id="dlg" aria-labelledby="dlg-title">

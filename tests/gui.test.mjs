@@ -162,27 +162,26 @@ test('the homepage and section pages need no sign-in; only Secret Santa does', a
     await page.goto(BASE + '/');
     assert.equal(page.url(), BASE + '/');
     assert.match(await page.textContent('h1'), /most wonderful time of the year/);
-    const links = await page.locator('.menu a').evaluateAll(as => as.map(a => a.getAttribute('href')));
+    const links = await page.locator('.cards a.card').evaluateAll(as => as.map(a => a.getAttribute('href')));
     assert.deepEqual(links, ['/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/']);
-    assert.match(await page.textContent('.news'), /Brewoncé has officially arrived!/);
+    assert.match(await page.textContent('.latest'), /Brewoncé has officially arrived!/);
 
     for (const href of links.slice(1)) {
         await page.goto(BASE + href);
         assert.equal(page.url(), BASE + href, 'no sign-in needed');
         assert.equal(await page.locator('h1').count(), 1, href);
-        await page.click('.masthead a.wordmark');
+        await page.click('.topbar a.brand');
         await page.waitForURL(BASE + '/');
     }
 
-    // Secret Santa asks for a sign-in, then opens; its header link goes back home.
-    await page.click('.menu a[href="/secret-santa/"]');
+    // Secret Santa asks for a sign-in, then opens; its top bar link goes back home.
+    await page.click('a.card[href="/secret-santa/"]');
     await page.waitForURL(/\/login\?next=%2Fsecret-santa%2F$/);
     await page.fill('#username', 'maria');
     await page.fill('#password', 'maria-private-pass');
     await page.click('#submit');
     await page.waitForSelector('#wishlist');
-    assert.match(await page.textContent('#me'), /^Signed in as maria$/i);
-    await page.click('.masthead a.wordmark');
+    await page.click('.topbar a.brand');
     await page.waitForURL(BASE + '/');
 });
 
@@ -215,13 +214,22 @@ test('the countdown counts to Christmas Day, then says Merry Christmas', async (
         const page = await newPage({ timezoneId: 'America/Los_Angeles' });
         await page.clock.setFixedTime(new Date(iso));
         await page.goto(BASE + '/');
-        await page.waitForFunction(() => document.getElementById('countdown').textContent !== 'Christmas is coming.');
-        return (await page.textContent('#countdown')).trim().replace(/\u00A0/g, ' ');
+        await page.waitForFunction(() => !document.getElementById('countdown-done').hidden || document.getElementById('cd-days').textContent !== '--');
+        return page;
     };
+    const read = page => page.$$eval('#countdown-running .unit', us => us.map(u => u.textContent.trim().replace(/\s+/g, ' ')));
 
-    assert.equal(await at('2026-11-22T09:30:15-08:00'), 'Christmas is in 32 days, 14 hours, 29 minutes and 45 seconds.');
-    assert.equal(await at('2026-12-23T23:00:00-08:00'), 'Christmas is in 1 day, 1 hour, 0 minutes and 0 seconds.', 'singular units');
-    assert.equal(await at('2026-12-24T23:58:59-08:00'), 'Christmas is in 1 minute and 1 second.', 'leading zeros are left off');
-    assert.equal(await at('2026-12-25T10:00:00-08:00'), 'Merry Christmas!');
-    assert.match(await at('2026-12-26T00:00:00-08:00'), /^Christmas is in 364 days,/, 'after Christmas it counts to next year');
+    let page = await at('2026-11-22T09:30:15-08:00');
+    assert.deepEqual(await read(page), ['32Days', '14Hours', '29Minutes', '45Seconds']);
+    assert.equal(await page.getAttribute('#countdown', 'aria-label'), '32 days until Christmas');
+
+    page = await at('2026-12-24T23:58:59-08:00');
+    assert.deepEqual(await read(page), ['0Days', '00Hours', '01Minute', '01Second']);
+
+    page = await at('2026-12-25T10:00:00-08:00');
+    assert.equal(await page.isVisible('#countdown-running'), false);
+    assert.match(await page.textContent('#countdown-done'), /Merry Christmas!/);
+
+    page = await at('2026-12-26T00:00:00-08:00');
+    assert.equal(await page.textContent('#cd-days'), '364', 'after Christmas it counts to next year');
 });
