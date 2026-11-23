@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Retention Policy · Holiday Headquarters</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,700;1,9..144,500;1,9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+    <div class="wrap">
+        <a class="brand" href="/">☕ Holiday HQ</a>
+        <nav><a class="toplink" href="/legal/">All policies</a></nav>
+    </div>
+</header>
+
+<div class="hero">
+    <div class="wrap policy-page">
+        <div class="eyebrow">📜 Policies</div>
+        <h1>Data Retention Policy</h1>
+        <p class="lede">How long each kind of information is kept, and how it gets deleted.</p>
+    </div>
+</div>
+
+<main class="wrap page-body policy-page">
+    <nav class="policy-tabs" aria-label="Policy pages">
+        <a href="/legal/privacy">Privacy</a>
+        <a href="/legal/terms">Terms</a>
+        <a href="/legal/cookies">Cookies</a>
+        <a href="/legal/retention" aria-current="page">Data retention</a>
+        <a href="/legal/deletion">Data deletion</a>
+    </nav>
+
+    <article class="policy">
+        <p class="updated">Effective and last updated: <time datetime="2026-11-23">November 23, 2026</time></p>
+
+        <div class="tldr">
+            <h2>The short version</h2>
+            <ul>
+                <li>We keep information only for the holiday season it's needed for.</li>
+                <li>Sign-in data is short-lived and deleted automatically every day.</li>
+                <li>Everything from the season is deleted by <strong>January 31, 2027</strong>.</li>
+                <li>After deletion, a copy can stay in Cloudflare's automatic backups for up to 30 days, then it's gone for good.</li>
+            </ul>
+        </div>
+
+        <nav class="toc" aria-label="On this page">
+            <h2>On this page</h2>
+            <ol>
+                <li><a href="#principles">Our approach</a></li>
+                <li><a href="#schedule">Retention schedule</a></li>
+                <li><a href="#season">End-of-season deletion</a></li>
+                <li><a href="#backups">Backups and logs</a></li>
+                <li><a href="#exceptions">Exceptions</a></li>
+                <li><a href="#review">Review and changes</a></li>
+                <li><a href="#contact">Contact</a></li>
+            </ol>
+        </nav>
+
+        <section id="principles">
+            <h2>1. Our approach</h2>
+            <ul>
+                <li>Collect as little as possible (see the <a href="/legal/privacy#collect">Privacy Policy</a>).</li>
+                <li>Keep it only as long as it's needed to run this season's site and gift exchange.</li>
+                <li>Delete it automatically wherever we can, and on a fixed date where we can't.</li>
+            </ul>
+        </section>
+
+        <section id="schedule">
+            <h2>2. Retention schedule</h2>
+            <table>
+                <thead><tr><th scope="col">Information</th><th scope="col">How long we keep it</th><th scope="col">How it's deleted</th></tr></thead>
+                <tbody>
+                    <tr><td>Account: name, username, password hash, account details</td><td data-label="How long we keep it">While you take part, until the end-of-season deletion</td><td data-label="How it's deleted">Sooner if the organizer removes you (for example, at your request)</td></tr>
+                    <tr><td>Temporary password</td><td data-label="How long we keep it">Never stored in readable form</td><td data-label="How it's deleted">Shown to the organizer once to pass along, stored only as a hash, and replaced when you choose your own password</td></tr>
+                    <tr><td>Wishlist items</td><td data-label="How long we keep it">Until you delete them, your account is removed, or the end-of-season deletion</td><td data-label="How it's deleted">You can delete any item yourself at any time; it's removed immediately</td></tr>
+                    <tr><td>The draw (who buys for whom)</td><td data-label="How long we keep it">Until the draw is cancelled or redone, or the end-of-season deletion</td><td data-label="How it's deleted">Also cancelled whenever anyone is removed after names are drawn</td></tr>
+                    <tr><td>“Don't match” rules</td><td data-label="How long we keep it">Until the organizer removes the rule, either person is removed, or the end-of-season deletion</td><td data-label="How it's deleted">Removed by the organizer, or automatically along with either person's account</td></tr>
+                    <tr><td>Gift budget</td><td data-label="How long we keep it">Until the organizer changes or clears it, or the end-of-season deletion</td><td data-label="How it's deleted">Removed by the organizer</td></tr>
+                    <tr><td>Sign-in sessions</td><td data-label="How long we keep it">Up to 7 days</td><td data-label="How it's deleted">Ended when you log out; all your other sessions end when you change your password, and all of them end when the organizer resets it. Expired sessions are deleted automatically every day.</td></tr>
+                    <tr><td>Failed sign-in records (typed username, IP address, number of tries)</td><td data-label="How long we keep it">Used for 15 minutes; deleted within about a day</td><td data-label="How it's deleted">Deleted automatically every day once their 15 minutes are up. A username's record is also cleared when you sign in successfully, when your password is reset, or when your account is removed.</td></tr>
+                    <tr><td>Photos and posts (Gallery, Announcements)</td><td data-label="How long we keep it">Until the end-of-season deletion</td><td data-label="How it's deleted">Sooner if you ask for a photo of you to be taken down</td></tr>
+                    <tr><td>Cloudflare request and error logs</td><td data-label="How long we keep it">7 days</td><td data-label="How it's deleted">Deleted automatically by Cloudflare</td></tr>
+                    <tr><td>Database backups (Cloudflare “Time Travel”)</td><td data-label="How long we keep it">Up to 30 days</td><td data-label="How it's deleted">Older copies age out automatically. See <a href="#backups">Backups and logs</a>.</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section id="season">
+            <h2>3. End-of-season deletion</h2>
+            <p>After the holidays, the organizer deletes the season's information from the site's database: every account (the organizer's included), wishlist, draw, rule, gift budget, session, and failed sign-in record, along with any photos and posts. This happens <strong>no later than January 31</strong> after each holiday season. For this season, that's <strong>January 31, 2027</strong>.</p>
+            <p>If the group uses the site again next year, everyone starts fresh with a new account.</p>
+        </section>
+
+        <section id="backups">
+            <h2>4. Backups and logs</h2>
+            <p>Cloudflare automatically keeps a rolling history of the site's database so it can be restored after a mistake. Cloudflare keeps that history for 30 days on paid plans and 7 days on its free plan. Information we delete stays in that history until it ages out, so it's permanently gone <strong>no more than 30 days</strong> after we delete it. We'd only use the history to recover from an accident, and if we ever restore it, we'll delete again anything that had been deleted at someone's request.</p>
+            <p>Cloudflare also keeps request and error logs for 7 days, then deletes them automatically. Information Google receives when your browser downloads fonts is handled under <a href="https://policies.google.com/privacy" rel="noopener noreferrer">Google's privacy policy</a>.</p>
+        </section>
+
+        <section id="exceptions">
+            <h2>5. Exceptions</h2>
+            <p>If the law requires us to keep something longer (for example, because of a legal claim or a valid legal request), we'll keep only what's required, only for as long as it's required, and delete it afterward.</p>
+            <p>We can't delete things that have left the site, such as a wishlist someone copied down, a screenshot, or a gift that's already been bought.</p>
+        </section>
+
+        <section id="review">
+            <h2>6. Review and changes</h2>
+            <p>The organizer reviews this policy before each holiday season. If it changes, we'll update the date at the top and tell everyone on the site about significant changes before they take effect.</p>
+        </section>
+
+        <section id="contact">
+            <h2>7. Contact</h2>
+            <p>Questions about how long we keep information? Talk to the organizer: the person who set up your account and gave you your username and password. To have something deleted sooner, see the <a href="/legal/deletion">Data Deletion Policy</a>.</p>
+        </section>
+    </article>
+</main>
+
+<footer class="site-footer">
+    <p class="made">Made with Christmas spirit ❤️</p>
+    <p>© 2026 North Pole Operations</p>
+    <nav class="legal-links" aria-label="Policies">
+        <a href="/legal/privacy">Privacy</a>
+        <a href="/legal/terms">Terms</a>
+        <a href="/legal/cookies">Cookies</a>
+        <a href="/legal/retention">Data retention</a>
+        <a href="/legal/deletion">Data deletion</a>
+    </nav>
+</footer>
+
+</body>
+</html>

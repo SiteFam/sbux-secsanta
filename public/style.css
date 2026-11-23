@@ -107,6 +107,57 @@ a { color: inherit; }
 .site-footer { text-align: center; color: var(--mocha); padding: 28px 20px 34px; font-size: 15px; }
 .site-footer .footer-note { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--pine); margin-bottom: 12px; }
 .site-footer .made { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 4px; }
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 12px; font-size: 14px; }
+.legal-links a { color: var(--pine); font-weight: 600; text-underline-offset: 2px; }
+.legal-links a:hover { color: var(--cranberry); }
+.legal-links.on-dark a { color: var(--gold); }
+.legal-links.on-dark a:hover { color: var(--ivory); }
+
+/* ---------- Policies (/legal/) ---------- */
+.toplink { color: var(--gold); font-size: 14px; font-weight: 600; text-underline-offset: 2px; }
+.toplink:hover { color: var(--ivory); }
+.wrap.policy-page { max-width: 880px; }
+.policy-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 18px; }
+.policy-tabs a {
+    padding: 6px 14px; border-radius: 999px; border: 1px solid var(--kraft); background: var(--paper);
+    color: var(--pine); font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.policy-tabs a:hover { border-color: var(--caramel); }
+.policy-tabs a[aria-current="page"] { background: var(--pine); border-color: var(--pine); color: var(--ivory); }
+.policy {
+    background: var(--paper); border: 1px solid var(--kraft); border-radius: var(--radius);
+    padding: 30px clamp(20px, 4vw, 44px) 36px; box-shadow: var(--shadow);
+}
+.policy h2 { font-size: clamp(22px, 2.6vw, 26px); margin: 34px 0 8px; }
+.policy [id] { scroll-margin-top: 84px; } /* clears the sticky top bar when jumping to a section */
+.policy h3 { font-size: 18px; margin: 20px 0 4px; }
+.policy p, .policy li, .policy td { font-size: 16.5px; }
+.policy p { margin-top: 10px; }
+.policy h2 + p, .policy h3 + p { margin-top: 0; }
+.policy ul, .policy ol { padding-left: 24px; margin-top: 8px; }
+.policy li + li { margin-top: 5px; }
+.policy a { color: var(--cranberry); font-weight: 600; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.policy code { font: 600 14px ui-monospace, Menlo, monospace; background: var(--latte); padding: 1px 6px; border-radius: 6px; }
+.policy .updated { color: var(--mocha); font-size: 14px; }
+.policy .tldr { background: var(--latte); border-radius: 16px; padding: 18px 22px 20px; margin-top: 14px; }
+.policy .tldr h2 { font-size: 20px; margin: 0 0 4px; }
+.policy .toc { margin-top: 22px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.policy .toc h2 { font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--mocha); margin: 0; }
+.policy .toc ol { columns: 2; column-gap: 28px; padding-left: 22px; }
+.policy .toc li { font-size: 15px; margin: 0 0 5px; break-inside: avoid; }
+.policy .callout { border-left: 4px solid var(--caramel); background: #FBF3E6; border-radius: 0 12px 12px 0; padding: 12px 16px; margin-top: 12px; }
+.policy table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+.policy th { text-align: left; font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--mocha); padding: 0 10px 8px 0; }
+.policy td { vertical-align: top; padding: 12px 10px 12px 0; border-top: 1px solid var(--line); }
+.policy td:first-child { font-weight: 700; color: var(--pine); width: 26%; }
+.policy td p { margin-top: 6px; font-size: inherit; }
+.policy td p:first-child { margin-top: 0; }
+.policy-help { margin-top: 18px; }
+.policy-cards .card h3 { font-size: clamp(21px, 2.2vw, 24px); }
+
+/* ---------- Sign-in: policy notice ---------- */
+.login-legal { margin-top: 14px; font-size: 13px; color: var(--mocha); text-align: center; }
+.login-legal a { color: var(--cranberry); font-weight: 700; text-underline-offset: 2px; }
 
 /* ---------- Buttons and links ---------- */
 .btn {
@@ -183,7 +234,7 @@ dialog h3 { font-size: 26px; margin-bottom: 14px; }
 .toast.error { background: var(--cranberry-dark); color: #fff; }
 
 /* ---------- Sign in ---------- */
-.login-page { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background-color: var(--pine); background-image: var(--snow); }
+.login-page { min-height: 100vh; display: grid; place-items: center; align-content: center; gap: 18px; padding: 24px 16px; background-color: var(--pine); background-image: var(--snow); }
 .login-card { position: relative; overflow: hidden; background: var(--paper); border-radius: var(--radius); padding: 62px 32px 32px; width: min(420px, 100%); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); }
 .login-card::before {
     content: ""; position: absolute; top: 0; left: 0; right: 0; height: 36px;
@@ -204,6 +255,17 @@ dialog h3 { font-size: 26px; margin-bottom: 14px; }
     #app > section { padding: 24px 16px; }
     .panel { padding: 20px; }
     .latest { padding: 26px 22px 28px; }
+    .policy .toc ol { columns: 1; }
+    /* Policy tables become one card per row on phones; each cell shows its column name. */
+    .policy table, .policy tbody, .policy tr, .policy td { display: block; width: 100%; }
+    .policy thead { display: none; }
+    .policy tr { border-top: 1px solid var(--line); padding: 12px 0; }
+    .policy td { border: 0; padding: 4px 0 0; }
+    .policy td:first-child { width: 100%; font-size: 17px; padding-top: 0; }
+    .policy td[data-label]:not(:first-child)::before {
+        content: attr(data-label); display: block; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+        text-transform: uppercase; color: var(--mocha); margin-top: 6px;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }

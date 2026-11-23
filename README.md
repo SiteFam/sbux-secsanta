@@ -12,14 +12,15 @@ and links to each section:
 | `/announcements` | Workplace announcements | `public/announcements/index.html` |
 | `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
 | `/games` | Holiday games and activities | `public/games/index.html` |
+| `/legal/` | Privacy, terms, cookie, data retention and data deletion policies (no sign-in needed) | `public/legal/` |
 
 Every page, the login page included, shares one cozy Christmas coffee-shop theme in `public/style.css`. The colors
 live at the top of that file. The countdown is `public/countdown.js` (it counts to midnight on December 25 in each
 viewer's own time zone).
 The site's security headers (`public/_headers`) block inline `<script>` and `<style>`, so put scripts and styles in their own files.
 
-**Every page needs a sign-in**, the homepage included. Opening a page while signed out goes to the login page and then
-straight back to that page. Someone signing in with a temporary password is sent to Secret Santa to choose their own first.
+**Every page needs a sign-in**, the homepage included, except the login page and the policies. Opening a page while
+signed out goes to the login page and then straight back to that page. Someone signing in with a temporary password is sent to Secret Santa to choose their own first.
 
 ## Secret Santa
 
@@ -41,7 +42,9 @@ the Worker handles logins itself.
 - A login sets a random session cookie (`HttpOnly`, `SameSite=Strict`, `Secure` on https, 7 days). Only a hash of it is stored.
 - Five wrong passwords for a username locks that username for 15 minutes (so it also stops guessing, but means someone
   who keeps typing the wrong password can lock out a partner for a while; resetting their password clears it).
-- Every page except the login page requires a session. Every API call checks who you are.
+- Every page except the login page and the policies requires a session. Every API call checks who you are.
+- Once a day (09:17 UTC) the Worker deletes expired sessions and failed-login records older than 15 minutes, which hold
+  IP addresses and typed usernames. Removing a partner deletes their account, wishlist, sessions, rules and failed-login records at once.
 - The draw picks a random match for everyone. Nobody draws themselves or someone on their "don't match" list, and it avoids
   two-person swaps (A buys for B and B buys for A) whenever the rules allow. If your rules make a draw impossible
   (for example, one person ruled out against everyone), it tells you instead of drawing.
@@ -56,7 +59,7 @@ npm install
 npm run db:migrate:local
 printf 'ADMIN_USERNAME=organizer\nADMIN_PASSWORD=pick-something-here\n' > .dev.vars   # never committed
 npm run dev                          # http://localhost:8787 (Secret Santa is at /secret-santa)
-npm test                             # 37 checks: permissions, login, the draw, budget, rules, and the pages in a real browser
+npm test                             # 41 checks: permissions, login, the draw, budget, rules, policies, cleanup, and the pages in a real browser
 ```
 
 ## Deploy
@@ -88,6 +91,29 @@ npm test                             # 37 checks: permissions, login, the draw, 
 2. Everyone adds gifts to their wishlist.
 3. When everyone is added, press **Draw names** (needs at least 3 people).
 5. Partners sign in, press **Reveal my match**, and shop.
+
+## Policies
+
+`public/legal/` holds the Privacy Policy, Terms of Service, Cookie Policy, Data Retention Policy and Data Deletion Policy,
+plus an index page at `/legal/`. Anyone can read them without signing in. Every page's footer links to them, and the login
+page says that signing in means you are 16 or older and agree to the Terms.
+
+They describe what the code does today, so **keep them in step with it**. If a change collects something new, adds a
+cookie, a provider or an outside script, or changes how long anything is kept, update the policy pages and their
+"last updated" date in the same change. A new page under `/legal/` also needs adding to `POLICIES` in `src/worker.js`.
+
+The policies make promises the organizer has to keep by hand:
+
+- **Requests.** People ask the organizer to see, fix or delete their data. Answer within 45 days (the policies say
+  deletions usually happen within 7). Remove someone with **Remove** in the organizer panel.
+- **Photos.** Only post photos of people who are OK with it, and take one down when asked.
+- **End of season: delete everything by January 31.** Run this, and remove any photos and posts from `public/` and redeploy:
+  ```sh
+  npx wrangler d1 execute DB --remote --command "DELETE FROM assignments; DELETE FROM exclusions; DELETE FROM items; DELETE FROM sessions; DELETE FROM login_failures; DELETE FROM settings; DELETE FROM users;"
+  ```
+  That deletes the organizer's account too. To use the site again next year, set `ADMIN_USERNAME` and `ADMIN_PASSWORD`
+  again (see Deploy) and sign in with them. Cloudflare's automatic database history (Time Travel) keeps deleted data
+  for up to 30 days, which the policies already say.
 
 ## Updating a live site
 

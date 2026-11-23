@@ -18,7 +18,8 @@ async function runOne(file, n) {
         throw new Error(`Port ${PORT} is already in use; stop that server first.`);
     }
     const server = spawn('npx', ['wrangler', 'dev', '--port', String(PORT), '--persist-to', state,
-        '--var', 'ADMIN_USERNAME:organizer', '--var', 'ADMIN_PASSWORD:first-time-secret'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+        '--var', 'ADMIN_USERNAME:organizer', '--var', 'ADMIN_PASSWORD:first-time-secret',
+        '--test-scheduled'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let log = '';
     server.stdout.on('data', d => { log += d; });
     server.stderr.on('data', d => { log += d; });
@@ -33,7 +34,7 @@ async function runOne(file, n) {
             if (Date.now() > deadline) throw new Error(`Server did not start:\n${log}`);
             await new Promise(r => setTimeout(r, 500));
         }
-        const test = spawnSync('node', ['--test', '--test-reporter=spec', file], { stdio: 'inherit', env: { ...process.env, BASE: `http://localhost:${PORT}` } });
+        const test = spawnSync('node', ['--test', '--test-reporter=spec', file], { stdio: 'inherit', env: { ...process.env, BASE: `http://localhost:${PORT}`, STATE: state } });
         if (test.status !== 0) failed = true;
     } finally {
         stop();
