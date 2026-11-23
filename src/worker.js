@@ -193,14 +193,9 @@ async function readBody(request) {
 
 /* ---------------- Routing ---------------- */
 
-// Reachable without logging in. Nothing private lives in these files. The policies are public so anyone can
-// read them before signing in. Each address is listed exactly (no prefix match), so nothing else slips through.
-const POLICIES = ['privacy', 'terms', 'cookies', 'retention', 'deletion'];
-const PUBLIC_PAGES = new Set([
-    '/login', '/login.html', '/login.js', '/style.css',
-    '/legal', '/legal/', '/legal/index.html',
-    ...POLICIES.flatMap(p => [`/legal/${p}`, `/legal/${p}.html`, `/legal/${p}/`])
-]);
+// Only Secret Santa needs a sign-in. Everything else (the homepage, the section pages, the login page) is public,
+// so nothing private may ever live outside public/secret-santa/.
+const isPrivatePage = path => path === '/secret-santa' || path.startsWith('/secret-santa/');
 const redirect = (to, headers = {}) => new Response(null, { status: 302, headers: { location: to, 'cache-control': 'no-store', ...headers } });
 
 async function handle(request, env) {
@@ -210,14 +205,14 @@ async function handle(request, env) {
 
     if (!path.startsWith('/api/')) {
         if (method !== 'GET' && method !== 'HEAD') throw new HttpError(405, 'Method not allowed');
-        if (PUBLIC_PAGES.has(path)) {
+        if (path === '/login' || path === '/login.html') {
             // Someone already signed in has no use for the login page.
-            if ((path === '/login' || path === '/login.html') && (await currentUser(request, env))) return redirect('/');
+            if (await currentUser(request, env)) return redirect('/secret-santa/');
             return env.ASSETS.fetch(request);
         }
-        if (!(await currentUser(request, env))) {
+        if (isPrivatePage(path) && !(await currentUser(request, env))) {
             // For a page (not a file like app.js), remember it so signing in comes back here.
-            const isPage = path !== '/' && !/\.[a-z0-9]+$/i.test(path);
+            const isPage = !/\.[a-z0-9]+$/i.test(path);
             return redirect(isPage ? `/login?next=${encodeURIComponent(path)}` : '/login');
         }
         return env.ASSETS.fetch(request);

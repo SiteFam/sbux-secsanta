@@ -32,22 +32,24 @@ const pw = {}; // username -> chosen password
 const jar = {}; // username -> cookie
 let admin;
 
-test('nothing private is reachable without logging in', async () => {
+test('only Secret Santa needs a sign-in; the rest of the site is public', async () => {
     assert.equal((await call(null, 'GET', '/api/state')).status, 401);
     assert.equal((await call(null, 'GET', '/api/admin/users')).status, 401);
-    for (const p of ['/', '/index.html', '/countdown.js', '/secret-santa/app.js', '/secret-santa/index.html']) {
+    for (const p of ['/secret-santa/app.js', '/secret-santa/index.html']) {
         const r = await call(null, 'GET', p);
         assert.equal(r.status, 302, p);
         assert.equal(r.res.headers.get('location'), '/login');
     }
     // Pages remember where you were headed, so signing in takes you back there.
-    for (const p of ['/secret-santa/', '/secret-santa', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/games/']) {
+    for (const p of ['/secret-santa/', '/secret-santa']) {
         const r = await call(null, 'GET', p);
         assert.equal(r.status, 302, p);
         assert.equal(r.res.headers.get('location'), `/login?next=${encodeURIComponent(p)}`);
     }
-    assert.equal((await fetch(BASE + '/login')).status, 200);
-    assert.equal((await fetch(BASE + '/style.css')).status, 200);
+    for (const p of ['/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/countdown.js', '/style.css', '/login', '/login.js']) {
+        assert.equal((await fetch(BASE + p, { redirect: 'manual' })).status, 200, p);
+    }
+    assert.equal((await fetch(BASE + '/games/', { redirect: 'manual' })).status, 404, 'the games page is gone');
 });
 
 test('a forged or garbage session cookie is refused', async () => {
@@ -88,7 +90,7 @@ test('the organizer account is created from the deployment secrets, then must pi
 test('signed in, every section of the site loads', async () => {
     const pages = {
         '/': 'Holiday Headquarters', '/secret-santa/': 'Secret Santa', '/12-days/': '12 Days of Christmas',
-        '/brewonce/': 'Brewoncé', '/announcements/': 'Announcements', '/gallery/': 'Gallery', '/games/': 'Games'
+        '/brewonce/': 'Brewoncé', '/announcements/': 'Announcements', '/gallery/': 'Gallery'
     };
     for (const [p, title] of Object.entries(pages)) {
         const res = await fetch(BASE + p, { headers: { cookie: admin }, redirect: 'manual' });
@@ -104,7 +106,7 @@ test('signed in, every section of the site loads', async () => {
     assert.equal(new URL(bare.headers.get('location'), BASE).pathname, '/secret-santa/');
 });
 
-test('the policies are public, linked from every page, and nothing else comes with them', async () => {
+test('the policies are public and linked from every page', async () => {
     const policies = {
         '/legal/': 'Policies', '/legal/privacy': 'Privacy Policy', '/legal/terms': 'Terms of Service',
         '/legal/cookies': 'Cookie Policy', '/legal/retention': 'Data Retention Policy', '/legal/deletion': 'Data Deletion Policy'
@@ -126,16 +128,10 @@ test('the policies are public, linked from every page, and nothing else comes wi
         assert.ok([301, 302, 307, 308].includes(r.status), `${from} -> ${r.status}`);
         assert.equal(new URL(r.headers.get('location'), BASE).pathname, to, from);
     }
-    // Only the policies themselves are public: anything else under /legal/ still needs a sign-in.
-    for (const p of ['/legal/nope', '/legal/privacy.txt', '/legal/%2F..%2Fsecret-santa%2Fapp.js', '/legal/..%2Fsecret-santa%2Fapp.js']) {
-        const r = await fetch(BASE + p, { redirect: 'manual' });
-        assert.equal(r.status, 302, p);
-        assert.match(r.headers.get('location'), /^\/login/, p);
-    }
 
     const login = await (await fetch(BASE + '/login')).text();
     assert.match(login, /By signing in, you confirm you're 16 or older/);
-    for (const p of ['/', '/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/games/']) {
+    for (const p of ['/', '/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/']) {
         const html = await (await fetch(BASE + p, { headers: { cookie: admin } })).text();
         for (const l of ['/legal/privacy', '/legal/terms', '/legal/cookies', '/legal/retention', '/legal/deletion']) {
             assert.ok(html.includes(`href="${l}"`), `${p} links to ${l}`);
