@@ -36,10 +36,10 @@ async function setPassword(page, current, next) {
 const people = [['Maria', 'maria'], ['Jose', 'jose']];
 const temp = {};
 
-test('visiting the site signs you out to the login page; wrong password shows an error', async () => {
+test('opening Secret Santa signed out goes to the login page; wrong password shows an error', async () => {
     const page = await newPage();
-    await page.goto(BASE + '/');
-    assert.match(page.url(), /\/login$/);
+    await page.goto(BASE + '/secret-santa/');
+    assert.match(page.url(), /\/login\?next=/);
     await signIn(page, 'organizer', 'not-the-password', null);
     await page.waitForSelector('#error:not([hidden])');
     assert.match(await page.textContent('#error'), /Wrong username or password/);
@@ -153,30 +153,43 @@ test('logging out returns to the login page and the back button does not reopen 
     await page.waitForSelector('#wishlist');
     await page.click('#logout');
     await page.waitForURL(/\/login$/);
-    await page.goto(BASE + '/');
-    assert.match(page.url(), /\/login$/);
+    await page.goto(BASE + '/secret-santa/');
+    assert.match(page.url(), /\/login\?next=/);
 });
 
-test('signing in without a destination lands on the homepage, which links to every section', async () => {
+test('the homepage and section pages need no sign-in; only Secret Santa does', async () => {
     const page = await newPage();
-    await signIn(page, 'maria', 'maria-private-pass', null);
-    await page.waitForURL(BASE + '/');
+    await page.goto(BASE + '/');
+    assert.equal(page.url(), BASE + '/');
     assert.match(await page.textContent('h1'), /most wonderful time of the year/);
     const links = await page.locator('.cards a.card').evaluateAll(as => as.map(a => a.getAttribute('href')));
-    assert.deepEqual(links, ['/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/games/']);
+    assert.deepEqual(links, ['/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/']);
     assert.match(await page.textContent('.latest'), /Brewoncé has officially arrived!/);
 
     for (const href of links.slice(1)) {
         await page.goto(BASE + href);
+        assert.equal(page.url(), BASE + href, 'no sign-in needed');
         assert.equal(await page.locator('h1').count(), 1, href);
         await page.click('.topbar a.brand');
         await page.waitForURL(BASE + '/');
     }
 
+    // Secret Santa asks for a sign-in, then opens; its top bar link goes back home.
     await page.click('a.card[href="/secret-santa/"]');
+    await page.waitForURL(/\/login\?next=%2Fsecret-santa%2F$/);
+    await page.fill('#username', 'maria');
+    await page.fill('#password', 'maria-private-pass');
+    await page.click('#submit');
     await page.waitForSelector('#wishlist');
     await page.click('.topbar a.brand');
     await page.waitForURL(BASE + '/');
+});
+
+test('signing in from the login page alone goes to Secret Santa', async () => {
+    const page = await newPage();
+    await signIn(page, 'maria', 'maria-private-pass', null);
+    await page.waitForURL(BASE + '/secret-santa/');
+    await page.waitForSelector('#wishlist');
 });
 
 test('opening a section while signed out comes back to it after signing in; outside addresses are ignored', async () => {
@@ -192,7 +205,7 @@ test('opening a section while signed out comes back to it after signing in; outs
     for (const next of ['https://evil.example/', '//evil.example/', '/\\evil.example/', 'javascript:alert(1)']) {
         const other = await newPage();
         await signIn(other, 'jose', 'jose-private-pass', next);
-        await other.waitForURL(BASE + '/');
+        await other.waitForURL(BASE + '/secret-santa/');
     }
 });
 
@@ -200,8 +213,7 @@ test('the countdown counts to Christmas Day, then says Merry Christmas', async (
     const at = async iso => {
         const page = await newPage({ timezoneId: 'America/Los_Angeles' });
         await page.clock.setFixedTime(new Date(iso));
-        await signIn(page, 'maria', 'maria-private-pass', null);
-        await page.waitForURL(BASE + '/');
+        await page.goto(BASE + '/');
         await page.waitForFunction(() => !document.getElementById('countdown-done').hidden || document.getElementById('cd-days').textContent !== '--');
         return page;
     };
