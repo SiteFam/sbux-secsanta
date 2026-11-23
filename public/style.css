@@ -108,6 +108,8 @@ a { color: inherit; }
 .site-footer { text-align: center; color: var(--mocha); padding: 28px 20px 34px; font-size: 15px; }
 .site-footer .footer-note { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--pine); margin-bottom: 12px; }
 .site-footer .made { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; margin-bottom: 4px; }
+.unofficial { margin-top: 10px; font-size: 13px; }
+.unofficial.on-dark { margin-top: 0; color: #E9DCC2; text-align: center; }
 .legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin-top: 12px; font-size: 14px; }
 .legal-links a { color: var(--pine); font-weight: 600; text-underline-offset: 2px; }
 .legal-links a:hover { color: var(--cranberry); }

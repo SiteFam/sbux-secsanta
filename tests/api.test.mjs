@@ -131,8 +131,10 @@ test('the policies are public and linked from every page', async () => {
 
     const login = await (await fetch(BASE + '/login')).text();
     assert.match(login, /By signing in, you confirm you're 16 or older/);
-    for (const p of ['/', '/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/']) {
-        const html = await (await fetch(BASE + p, { headers: { cookie: admin } })).text();
+    for (const p of ['/', '/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/login', ...Object.keys(policies)]) {
+        const html = await (await fetch(BASE + p, p === '/login' ? {} : { headers: { cookie: admin } })).text();
+        // The site is run by one coworker, not the employer, and every page says so.
+        assert.ok(html.includes('Not affiliated with or endorsed by our employer'), `${p} has the unofficial-site notice`);
         for (const l of ['/legal/privacy', '/legal/terms', '/legal/cookies', '/legal/retention', '/legal/deletion']) {
             assert.ok(html.includes(`href="${l}"`), `${p} links to ${l}`);
         }

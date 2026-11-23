@@ -99,6 +99,11 @@ npm test                             # 42 checks: permissions, login, the draw, 
 plus an index page at `/legal/`. Anyone can read them without signing in. Every page's footer links to them, and the login
 page says that signing in means you are 16 or older and agree to the Terms.
 
+The site is for the holiday events among coworkers at the store, and is run by one employee on their own, not by the
+company. The policies and every page's footer say so ("Unofficial and employee-run. Not affiliated with or endorsed by
+our employer."). Keep it that way: no company logos or branding, no company or customer information, and no official
+work announcements (schedules, pay, policies) on the site.
+
 They describe what the code does today, so **keep them in step with it**. If a change collects something new, adds a
 cookie, a provider or an outside script, or changes how long anything is kept, update the policy pages and their
 "last updated" date in the same change.
