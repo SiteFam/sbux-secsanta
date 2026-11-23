@@ -233,3 +233,34 @@ test('the countdown counts to Christmas Day, then says Merry Christmas', async (
     page = await at('2026-12-26T00:00:00-08:00');
     assert.equal(await page.textContent('#cd-days'), '364', 'after Christmas it counts to next year');
 });
+
+test('the policies can be read before signing in, starting from the login page', async () => {
+    const page = await newPage();
+    await page.goto(BASE + '/login');
+    assert.match(await page.textContent('#login-legal'), /16 or older/);
+    await page.click('#login-legal a[href="/legal/terms"]');
+    await page.waitForURL(BASE + '/legal/terms');
+    assert.equal(await page.textContent('h1'), 'Terms of Service');
+    await page.click('.policy-tabs a[href="/legal/privacy"]');
+    await page.waitForURL(BASE + '/legal/privacy');
+    assert.equal(await page.getAttribute('.policy-tabs a[aria-current="page"]', 'href'), '/legal/privacy');
+    await page.click('.toplink');
+    await page.waitForURL(BASE + '/legal/');
+    assert.equal(await page.locator('.policy-cards a.card').count(), 5);
+});
+
+test('policy pages fit a phone screen without sideways scrolling', async () => {
+    const page = await newPage({ viewport: { width: 360, height: 740 } });
+    for (const p of ['/login', '/legal/', '/legal/privacy', '/legal/terms', '/legal/cookies', '/legal/retention', '/legal/deletion']) {
+        await page.goto(BASE + p);
+        const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+        assert.ok(overflow <= 0, `${p} scrolls sideways by ${overflow}px`);
+    }
+    // Jumping to a section from "On this page" leaves its heading in view, below the sticky top bar.
+    await page.goto(BASE + '/legal/privacy');
+    await page.click('.toc a[href="#rights"]');
+    await page.waitForFunction(() => Math.abs(document.querySelector('#rights').getBoundingClientRect().top - 84) < 2);
+    const bar = await page.evaluate(() => document.querySelector('.topbar').getBoundingClientRect().bottom);
+    const heading = await page.evaluate(() => document.querySelector('#rights h2').getBoundingClientRect().top);
+    assert.ok(heading >= bar, `heading at ${heading}px is hidden under the top bar (ends at ${bar}px)`);
+});

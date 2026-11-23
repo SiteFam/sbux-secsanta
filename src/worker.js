@@ -27,6 +27,11 @@ export default {
             console.error(e);
             return json({ error: 'Something went wrong' }, 500);
         }
+    },
+    // Runs once a day (see "triggers" in wrangler.jsonc), so short-lived data is deleted on schedule
+    // even when nobody signs in for a while. The Data Retention Policy (public/legal/retention.html) relies on this.
+    async scheduled(controller, env) {
+        await cleanup(env);
     }
 };
 
@@ -133,6 +138,13 @@ async function throttled(env, key, limit) {
     const row = await env.DB.prepare('SELECT count, first_at FROM login_failures WHERE key = ?').bind(key).first();
     return !!row && now() - row.first_at < WINDOW && row.count >= limit;
 }
+
+// Deletes expired sign-ins and failed-login records whose 15 minutes are up. Those records hold IP addresses
+// and whatever was typed as a username (sometimes a password by mistake), so they should not linger.
+const cleanup = env => env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now()),
+    env.DB.prepare('DELETE FROM login_failures WHERE first_at <= ?').bind(now() - WINDOW)
+]);
 
 const recordFailure = (env, key) =>
     env.DB.prepare(
@@ -461,15 +473,18 @@ async function resetPassword(env, me, id) {
 
 async function deleteUser(env, me, id, resetDraw) {
     if (id === me.id) throw new HttpError(400, 'You cannot remove yourself');
-    if (!(await env.DB.prepare('SELECT 1 FROM users WHERE id = ?').bind(id).first())) throw new HttpError(404, 'No such person');
+    const target = await env.DB.prepare('SELECT username FROM users WHERE id = ?').bind(id).first();
+    if (!target) throw new HttpError(404, 'No such person');
     const drawn = await env.DB.prepare('SELECT 1 FROM assignments LIMIT 1').first();
     // Removing someone mid-draw would leave their Santa with nobody, so the draw has to be redone.
     if (drawn && !resetDraw) throw new HttpError(409, 'The draw has already happened. Removing someone cancels it so you can redo it.');
+    // Everything about the person goes at once (the Data Deletion Policy lists exactly this).
     await env.DB.batch([
         env.DB.prepare('DELETE FROM assignments'),
         env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
         env.DB.prepare('DELETE FROM exclusions WHERE a_id = ? OR b_id = ?').bind(id, id),
         env.DB.prepare('DELETE FROM items WHERE user_id = ?').bind(id),
+        env.DB.prepare('DELETE FROM login_failures WHERE key IN (?, ?)').bind(`user:${target.username}`, `pw:${id}`),
         env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id)
     ]);
     return json({ ok: true });

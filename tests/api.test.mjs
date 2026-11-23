@@ -1,7 +1,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 
 const BASE = process.env.BASE;
+
+// Reads or changes the test database directly, the way the organizer could in the Cloudflare dashboard.
+function sql(command) {
+    const r = spawnSync('npx', ['wrangler', 'd1', 'execute', 'DB', '--local', '--persist-to', process.env.STATE, '--json', '--command', command], { encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(`${r.stdout}${r.stderr}`);
+    return JSON.parse(r.stdout).flatMap(x => x.results);
+}
 
 async function call(cookie, method, path, body, extra = {}) {
     const headers = { ...(cookie ? { cookie } : {}), ...extra };
@@ -96,6 +104,41 @@ test('signed in, every section of the site loads', async () => {
     const bare = await fetch(BASE + '/secret-santa', { headers: { cookie: admin }, redirect: 'manual' });
     assert.ok([301, 302, 307, 308].includes(bare.status), `status ${bare.status}`);
     assert.equal(new URL(bare.headers.get('location'), BASE).pathname, '/secret-santa/');
+});
+
+test('the policies are public and linked from every page', async () => {
+    const policies = {
+        '/legal/': 'Policies', '/legal/privacy': 'Privacy Policy', '/legal/terms': 'Terms of Service',
+        '/legal/cookies': 'Cookie Policy', '/legal/retention': 'Data Retention Policy', '/legal/deletion': 'Data Deletion Policy'
+    };
+    const linked = new Set();
+    for (const [p, title] of Object.entries(policies)) {
+        const res = await fetch(BASE + p, { redirect: 'manual' }); // signed out
+        assert.equal(res.status, 200, p);
+        assert.equal(res.headers.get('set-cookie'), null, `${p} sets no cookie`);
+        const html = await res.text();
+        assert.match(html, new RegExp(`<title>${title} · Holiday Headquarters</title>`), p);
+        for (const m of html.matchAll(/href="(\/legal\/[^"#]*)/g)) linked.add(m[1]);
+    }
+    for (const l of linked) assert.ok(l in policies, `${l} is a real policy page`);
+
+    // Other spellings of a policy address go to the policy, not to the login page.
+    for (const [from, to] of [['/legal', '/legal/'], ['/legal/privacy.html', '/legal/privacy'], ['/legal/terms/', '/legal/terms']]) {
+        const r = await fetch(BASE + from, { redirect: 'manual' });
+        assert.ok([301, 302, 307, 308].includes(r.status), `${from} -> ${r.status}`);
+        assert.equal(new URL(r.headers.get('location'), BASE).pathname, to, from);
+    }
+
+    const login = await (await fetch(BASE + '/login')).text();
+    assert.match(login, /By signing in, you confirm you're 16 or older/);
+    for (const p of ['/', '/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/', '/login', ...Object.keys(policies)]) {
+        const html = await (await fetch(BASE + p, p === '/login' ? {} : { headers: { cookie: admin } })).text();
+        // The site is run by one coworker, not the employer, and every page says so.
+        assert.ok(html.includes('Not affiliated with or endorsed by our employer'), `${p} has the unofficial-site notice`);
+        for (const l of ['/legal/privacy', '/legal/terms', '/legal/cookies', '/legal/retention', '/legal/deletion']) {
+            assert.ok(html.includes(`href="${l}"`), `${p} links to ${l}`);
+        }
+    }
 });
 
 test('the session cookie is HttpOnly and SameSite=Strict', async () => {
@@ -231,9 +274,13 @@ test('the draw cannot be silently redone, and redrawing keeps everything valid a
 
 test('removing a partner after the draw cancels it, but only when confirmed', async () => {
     const dave = (await call(admin, 'GET', '/api/admin/users')).data.users.find(u => u.username === 'dave');
+    assert.equal((await call(null, 'POST', '/api/login', { username: 'dave', password: 'a-wrong-guess' })).status, 401);
+    assert.equal(sql("SELECT key FROM login_failures WHERE key = 'user:dave'").length, 1);
     assert.equal((await call(admin, 'DELETE', `/api/admin/users/${dave.id}`)).status, 409);
     assert.equal((await call(admin, 'DELETE', `/api/admin/users/${dave.id}?resetDraw=1`)).status, 200);
     assert.equal((await call(jar.dave, 'GET', '/api/state')).status, 401, 'their session ends');
+    assert.deepEqual(sql("SELECT key FROM login_failures WHERE key = 'user:dave'"), [], 'their failed sign-in records go too');
+    assert.deepEqual(sql("SELECT id FROM items WHERE user_id = " + dave.id), [], 'and their wishlist');
     assert.deepEqual((await call(jar.alice, 'GET', '/api/state')).data.draw, { done: false, recipient: null });
     const self = (await call(admin, 'GET', '/api/admin/users')).data.users.find(u => u.username === 'organizer');
     assert.equal((await call(admin, 'DELETE', `/api/admin/users/${self.id}`)).status, 400, 'the organizer cannot remove themselves');
@@ -280,4 +327,19 @@ test('repeated wrong passwords lock the account for a while, even for the right 
         assert.equal((await call(null, 'POST', '/api/login', { username: 'organizer', password: `wrong-guess-${i}` })).status, 401);
     }
     assert.equal((await call(null, 'POST', '/api/login', { username: 'organizer', password: ORG_PW })).status, 429);
+});
+
+test('the daily cleanup deletes expired sign-ins and old failed-login records, and nothing current', async () => {
+    const hourAgo = Math.floor(Date.now() / 1000) - 3600;
+    sql(`INSERT INTO sessions (token_hash, user_id, expires_at) SELECT 'expired-test', id, ${hourAgo} FROM users WHERE is_admin = 1;
+         INSERT INTO login_failures (key, count, first_at) VALUES ('ip:203.0.113.9', 3, ${hourAgo}), ('user:typo-name', 1, ${hourAgo});`);
+
+    const res = await fetch(BASE + '/__scheduled?cron=17+9+*+*+*');
+    assert.equal(res.status, 200, await res.text());
+
+    assert.deepEqual(sql("SELECT token_hash FROM sessions WHERE token_hash = 'expired-test'"), []);
+    assert.deepEqual(sql("SELECT key FROM login_failures WHERE key IN ('ip:203.0.113.9', 'user:typo-name')"), []);
+    // Current data stays: the lock from the test above still holds, and live sessions still work.
+    assert.equal((await call(null, 'POST', '/api/login', { username: 'organizer', password: ORG_PW })).status, 429);
+    assert.equal((await call(admin, 'GET', '/api/state')).status, 200);
 });
