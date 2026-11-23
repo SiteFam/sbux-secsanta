@@ -11,15 +11,16 @@ and links to each section:
 | `/brewonce` | Brewoncé's updates | `public/brewonce/index.html` |
 | `/announcements` | Workplace announcements | `public/announcements/index.html` |
 | `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
-| `/games` | Holiday games and activities | `public/games/index.html` |
 
 Every page, the login page included, shares one stylesheet, `public/style.css`: the same green header band with a
 candy-cane stripe, Alegreya headings and plain system text. The colors live at the top of that file. The countdown is `public/countdown.js` (it counts to midnight on December 25 in each
 viewer's own time zone).
 The site's security headers (`public/_headers`) block inline `<script>` and `<style>`, so put scripts and styles in their own files.
 
-**Every page needs a sign-in**, the homepage included. Opening a page while signed out goes to the login page and then
-straight back to that page. Someone signing in with a temporary password is sent to Secret Santa to choose their own first.
+**Only Secret Santa needs a sign-in.** The homepage and the other section pages are public to anyone with the link (search
+engines are asked not to list them), so never put anything private outside `public/secret-santa/`. Opening Secret Santa
+while signed out goes to the login page and then straight back. Someone signing in with a temporary password is asked to
+choose their own first.
 
 ## Secret Santa
 
