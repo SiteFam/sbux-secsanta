@@ -164,7 +164,7 @@ test('the homepage and section pages need no sign-in; only Secret Santa does', a
     assert.match(await page.textContent('h1'), /most wonderful time of the year/);
     const links = await page.locator('.cards a.card').evaluateAll(as => as.map(a => a.getAttribute('href')));
     assert.deepEqual(links, ['/secret-santa/', '/12-days/', '/brewonce/', '/announcements/', '/gallery/']);
-    assert.match(await page.textContent('.latest'), /Brewoncé has officially arrived!/);
+    assert.match(await page.textContent('.latest'), /gift exchange is Friday, December 18/);
 
     for (const href of links.slice(1)) {
         await page.goto(BASE + href);
