@@ -278,3 +278,15 @@ dialog h3 { font-size: 26px; margin-bottom: 14px; }
     html { scroll-behavior: auto; }
     .card:hover, .btn:not(:disabled):hover { transform: none; }
 }
+
+/* ---------- Organizer: matches, wishlists, and the big reveal ---------- */
+.fold { margin: 0 0 18px; padding: 12px 16px; background: var(--latte); border-radius: 16px; }
+.fold > summary { cursor: pointer; font-weight: 700; color: var(--pine); }
+.fold[open] > summary { margin-bottom: 10px; }
+.fold .table { background: var(--paper); border-radius: 12px; }
+.person-list { padding: 12px 0; border-top: 1px solid var(--line); }
+.person-list:first-of-type { border-top: 0; }
+.person-list h4 { font-family: var(--serif); font-size: 20px; color: var(--pine); margin-bottom: 2px; }
+.person-list .sub { margin: 0 0 4px; }
+.notice-list { padding-left: 20px; margin-bottom: 14px; }
+.notice-list li { margin: 4px 0; }

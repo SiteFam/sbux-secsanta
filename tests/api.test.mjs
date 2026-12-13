@@ -243,7 +243,7 @@ test('you see your match\'s wishlist, read-only, and nothing else', async () => 
     assert.equal((await call(jar[santa], 'DELETE', `/api/items/${aliceItem}`)).status, 404);
 });
 
-test('nobody learns who drew them, and the organizer sees no matches either', async () => {
+test('partners never learn who drew them, and the organizer\'s partner list carries no match data', async () => {
     const aliceState = JSON.stringify((await call(jar.alice, 'GET', '/api/state')).data);
     // Alice's own response names only her match, never her Santa; check by looking for every other name.
     const match = (await call(jar.alice, 'GET', '/api/state')).data.draw.recipient.name;

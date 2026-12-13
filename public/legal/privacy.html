@@ -37,7 +37,7 @@
     </nav>
 
     <article class="policy">
-        <p class="updated">Effective and last updated: <time datetime="2026-11-23">November 23, 2026</time></p>
+        <p class="updated">Effective and last updated: <time datetime="2026-12-13">December 13, 2026</time></p>
 
         <div class="tldr">
             <h2>The short version</h2>
@@ -45,7 +45,7 @@
                 <li>This is an unofficial site run by one coworker for our store's holiday events. It is not run by our employer, and our employer, managers, and corporate can't see your information here.</li>
                 <li>We collect only what the gift exchange needs: your name, a username, your password (stored only in scrambled form), your wishlist, and the Secret Santa draw.</li>
                 <li>We don't sell your information, show ads, or use analytics or tracking. The only cookie keeps you signed in.</li>
-                <li>Only you and the person who draws you can see your wishlist. The site doesn't show anyone who drew whom, not even the organizer.</li>
+                <li>Only you and the person who draws you can see your wishlist. The organizer can also see the draw and every wishlist, to fix problems such as someone leaving. After the gift exchange, the organizer may open it up so everyone signed in can see who drew whom and everyone's wishlist.</li>
                 <li>This season's information is deleted by January 31, 2027.</li>
                 <li>You can ask the organizer to see, fix, or delete your information at any time.</li>
             </ul>
@@ -96,7 +96,7 @@
                     <tr><td>Password</td><td data-label="Where it comes from">You (the organizer gets a temporary one to pass along, which you replace the first time you sign in)</td><td data-label="What it is and why">Used to sign you in. It is stored only as a salted one-way hash (PBKDF2-SHA256), so nobody can read it, including the organizer.</td></tr>
                     <tr><td>Account details</td><td data-label="Where it comes from">The site</td><td data-label="What it is and why">Whether you're the organizer, whether you still need to choose your own password, and when your account was created.</td></tr>
                     <tr><td>Wishlist</td><td data-label="Where it comes from">You</td><td data-label="What it is and why">Gift ideas, links, rough prices, and notes, so your Secret Santa knows what you'd like.</td></tr>
-                    <tr><td>The draw</td><td data-label="Where it comes from">The site, at random</td><td data-label="What it is and why">Who is buying a gift for whom, so each person can see their own match.</td></tr>
+                    <tr><td>The draw</td><td data-label="Where it comes from">The site, at random</td><td data-label="What it is and why">Who is buying a gift for whom, so each person can see their own match, and so the organizer can fix it if someone leaves or a match needs changing. If the organizer opens it up after the exchange, everyone signed in can see all of it.</td></tr>
                     <tr><td>“Don't match” rules</td><td data-label="Where it comes from">The organizer</td><td data-label="What it is and why">Pairs of people who shouldn't draw each other (for example, couples). These can hint at relationships, so only the organizer can see them.</td></tr>
                     <tr><td>Gift budget</td><td data-label="Where it comes from">The organizer</td><td data-label="What it is and why">Shown to everyone as a spending guide.</td></tr>
                     <tr><td>Sign-in sessions</td><td data-label="Where it comes from">The site</td><td data-label="What it is and why">A random code in your session cookie (we store only a hash of it), which account it belongs to, and when it expires. Keeps you signed in.</td></tr>
@@ -116,7 +116,7 @@
                 <li><strong>To answer your questions and requests</strong>, including the privacy requests described below.</li>
                 <li><strong>To follow the law</strong> and protect the safety of people who use the site.</li>
             </ul>
-            <p>We don't use your information for advertising or marketing. We don't build profiles about you, and we don't make automated decisions that have legal or similarly significant effects on you. The draw is random; the only thing that affects it is the organizer's “don't match” rules.</p>
+            <p>We don't use your information for advertising or marketing. We don't build profiles about you, and we don't make automated decisions that have legal or similarly significant effects on you. The draw is random; the only things that affect it are the organizer's “don't match” rules and any match the organizer changes by hand, for example when someone leaves.</p>
             <p><strong>Nothing here is used for work.</strong> We won't use anything from the site, including whether you take part or what's on your wishlist, for anything to do with your job, and we won't pass it on to managers or our employer.</p>
         </section>
 
@@ -124,14 +124,14 @@
             <h2>5. Who can see what</h2>
             <ul>
                 <li><strong>Your name and username:</strong> the organizer, in the list of participants. After the draw, the person who drew you sees your name (not your username).</li>
-                <li><strong>Your wishlist:</strong> you, and after the draw, the person who drew you (they can read it but not change it). The organizer's list of participants shows only how many gifts are on your list, not what they are.</li>
-                <li><strong>Who you're buying for:</strong> only you.</li>
+                <li><strong>Your wishlist:</strong> you, and after the draw, the person who drew you (they can read it but not change it). The organizer can also read it, but can't change it. And if the organizer opens it up after the exchange, everyone signed in can read it.</li>
+                <li><strong>Who you're buying for, and who is buying for you:</strong> you see who you're buying for. The organizer can see the whole draw. Everyone else sees nothing until the organizer opens it up after the exchange, and then everyone signed in can see who drew whom.</li>
                 <li><strong>“Don't match” rules:</strong> only the organizer.</li>
                 <li><strong>The gift budget:</strong> everyone who's signed in.</li>
                 <li><strong>Our employer, store management, and corporate:</strong> nothing. They have no access to the site's information. A manager who joins the Secret Santa sees only what any other participant sees.</li>
                 <li><strong>Everything outside the Secret Santa</strong> (the homepage, 12 Days of Christmas, Brewoncé's Corner, Announcements, and the Gallery): anyone who has the link. Search engines are asked not to list these pages.</li>
             </ul>
-            <p class="callout"><strong>One honest limit:</strong> the site's information is kept in a database in the organizer's Cloudflare account. Through Cloudflare's dashboard, the organizer could technically read everything in it, including the draw. The organizer won't look at the draw, wishlists, or other private information unless it's needed to fix a problem, carry out a request you made, or follow the law.</p>
+            <p class="callout"><strong>One honest limit:</strong> the organizer can see the whole draw and every wishlist in the site's organizer view, and could read everything in the database through Cloudflare's dashboard, where it's kept in the organizer's account. The organizer will use that only to run the exchange (for example, fixing matches when someone leaves), carry out a request you made, or follow the law, and won't tell anyone who drew whom before the exchange is over.</p>
         </section>
 
         <section id="share">

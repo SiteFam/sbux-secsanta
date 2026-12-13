@@ -1,4 +1,4 @@
-const state = { data: null, admin: null };
+const state = { data: null, admin: null, overview: null, everyone: null };
 
 /* ---------- Small helpers ---------- */
 // Builds DOM with textContent only, so anything typed by a partner can never become markup.
@@ -117,6 +117,21 @@ function showSecret({ title, hint, secret }) {
     if (!dlg.open) dlg.showModal();
 }
 
+// A message with a list, e.g. "these people's matches changed, tell them to check again".
+function showNotice({ title, hint, lines }) {
+    const dlg = $('dlg');
+    $('dlg-title').textContent = title;
+    $('dlg-hint').hidden = !hint;
+    $('dlg-hint').textContent = hint || '';
+    $('dlg-error').hidden = true;
+    $('dlg-fields').replaceChildren(h('ul', { class: 'notice-list', id: 'notice' }, lines.map(l => h('li', {}, l))));
+    $('dlg-cancel').hidden = true;
+    $('dlg-submit').textContent = 'Done';
+    $('dlg-submit').disabled = false;
+    $('dlg-form').onsubmit = e => { e.preventDefault(); dlg.close(); };
+    if (!dlg.open) dlg.showModal();
+}
+
 /* ---------- Dialog flows ---------- */
 function changePasswordDialog(forced) {
     openDialog({
@@ -199,6 +214,32 @@ async function removeRule(rule) {
     try { await api('DELETE', `/api/admin/exclusions/${rule.id}`); toast('Rule removed'); await load(); } catch (err) { toast(err.message, true); }
 }
 
+// row: { giverId, giver, receiverId, receiver }. receiverId is null for someone who joined after the draw.
+function changeMatchDialog(row, users) {
+    const options = users.filter(u => u.id !== row.giverId).map(u => [String(u.id), u.name]);
+    openDialog({
+        title: row.receiverId ? `Change who ${row.giver} buys for` : `Add ${row.giver} to the draw`,
+        hint: row.receiverId
+            ? `Whoever is buying for the person you pick will buy for ${row.receiver} instead (they swap), so everyone still has exactly one match.`
+            : `${row.giver} joined after the draw. Pick who they buy for. Whoever was buying for that person will buy for ${row.giver} instead.`,
+        fields: [{ name: 'receiver', label: `${row.giver} buys for`, type: 'select', options, value: row.receiverId ? String(row.receiverId) : '' }],
+        onSubmit: async v => {
+            const r = await api('PUT', '/api/admin/match', { giverId: row.giverId, receiverId: Number(v.receiver) });
+            if (!r.changes.length) { toast('No change'); return; }
+            showNotice({ title: 'Tell these people to check again', hint: 'Their match changed. They can see it on their Secret Santa page.', lines: r.changes.map(c => `${c.giver} now buys for ${c.receiver}`) });
+            return 'keep-open';
+        }
+    });
+}
+
+async function setReveal(open) {
+    const msg = open
+        ? 'Open it up? Every signed-in partner will see who drew whom and everyone\'s wishlist. Only do this after the gift exchange.'
+        : 'Hide it again? Everyone goes back to seeing only their own match.';
+    if (!confirm(msg)) return;
+    try { await api('PUT', '/api/admin/reveal', { open }); toast(open ? 'Opened up for everyone' : 'Hidden again'); await load(); } catch (err) { toast(err.message, true); }
+}
+
 async function resetPassword(u) {
     if (!confirm(`Reset ${u.name}'s password? They will be signed out.`)) return;
     try {
@@ -209,11 +250,18 @@ async function resetPassword(u) {
 }
 
 async function removePartner(u, drawDone) {
-    const warn = drawDone ? `\n\nThe draw has already happened. Removing ${u.name} cancels it and you will need to draw again.` : '';
+    const inDraw = drawDone && u.inDraw;
+    const warn = inDraw ? `\n\nThe draw stays. Whoever was buying for ${u.name} will buy for ${u.name}'s match instead. Everyone else keeps theirs.` : '';
     if (!confirm(`Remove ${u.name} and their wishlist?${warn}`)) return;
     try {
-        await api('DELETE', `/api/admin/users/${u.id}${drawDone ? '?resetDraw=1' : ''}`);
-        toast('Removed');
+        const r = await api('DELETE', `/api/admin/users/${u.id}${drawDone ? '?keepDraw=1' : ''}`);
+        if (r.cancelled) {
+            showNotice({ title: 'The draw was cancelled', hint: 'Too few people are left to patch it. Draw again when you are ready.', lines: [`${u.name} was removed.`] });
+        } else if (r.changes.length) {
+            showNotice({ title: 'Tell these people to check again', hint: `${u.name} was removed. Their match changed.`, lines: r.changes.map(c => `${c.giver} now buys for ${c.receiver}`) });
+        } else {
+            toast('Removed');
+        }
         await load();
     } catch (err) { toast(err.message, true); }
 }
@@ -286,7 +334,7 @@ function matchSection(draw, budget) {
 function wishlistSection(items) {
     return h('section', {}, h('div', { class: 'panel', id: 'wishlist' },
         h('h3', {}, 'Your wishlist'),
-        h('p', { class: 'sub' }, 'Only you can change this. Only the person who drew you can see it.'),
+        h('p', { class: 'sub' }, 'Only you can change this. Your Secret Santa and the organizer can see it, and everyone can once the organizer opens it up after the exchange.'),
         budgetNote(state.data.budget),
         h('div', { class: 'toolbar' }, h('button', { class: 'btn small', id: 'add-item', type: 'button', onclick: addItemDialog }, '+ Add a gift')),
         giftList(items, { editable: true })
@@ -309,13 +357,40 @@ function rulesBlock(admin) {
     );
 }
 
-function adminSection(admin) {
+function matchesBlock(admin, ov) {
+    const byGiver = new Map(ov.matches.map(m => [m.giverId, m]));
+    const rows = admin.users.map(u => ({ giverId: u.id, giver: u.name, receiverId: byGiver.get(u.id)?.receiverId ?? null, receiver: byGiver.get(u.id)?.receiver ?? null }));
+    return h('details', { class: 'fold', id: 'matches' },
+        h('summary', {}, 'Who drew whom'),
+        admin.drawDone
+            ? h('table', { class: 'table', id: 'match-table' },
+                h('thead', {}, h('tr', {}, ['Buyer', 'Buys for', ''].map(t => h('th', {}, t)))),
+                h('tbody', {}, rows.map(r => h('tr', { 'data-giver': r.giver },
+                    h('td', {}, r.giver),
+                    h('td', {}, r.receiver ?? h('span', { class: 'badge warn' }, 'no match yet')),
+                    h('td', { class: 'actions' }, h('button', { class: 'linkbtn', type: 'button', onclick: () => changeMatchDialog(r, admin.users) }, r.receiver ? 'Change' : 'Add to draw'))
+                ))))
+            : h('p', { class: 'empty' }, 'Names have not been drawn yet.')
+    );
+}
+
+function wishlistsBlock(ov) {
+    return h('details', { class: 'fold', id: 'wishlists' },
+        h('summary', {}, 'Everyone\'s wishlists'),
+        ov.people.map(p => h('div', { class: 'person-list' },
+            h('h4', {}, `${p.name} `, h('span', { class: 'badge' }, `${p.items.length} ${p.items.length === 1 ? 'gift' : 'gifts'}`)),
+            giftList(p.items, { editable: false })
+        ))
+    );
+}
+
+function adminSection(admin, ov) {
     const people = admin.users.length;
     const missing = admin.drawDone ? admin.users.filter(u => !u.inDraw).length : 0;
     return h('section', {}, h('div', { class: 'panel wide', id: 'admin' },
         h('h3', {}, 'Organizer'),
         h('p', { class: 'sub' }, admin.drawDone
-            ? 'Names are drawn. For fairness, even you cannot see who drew whom.'
+            ? 'Names are drawn. You can see who drew whom and everyone\'s wishlist below, so you can fix things if someone leaves. Please keep it to yourself until the exchange is over.'
             : `Add everyone first, then draw. ${people} ${people === 1 ? 'person' : 'people'} so far (need at least 3).`),
         missing ? h('p', { class: 'dlg-error' }, `${missing} ${missing === 1 ? 'person was' : 'people were'} added after the draw and have no match. Draw again to include them.`) : null,
         h('div', { class: 'toolbar' },
@@ -323,11 +398,15 @@ function adminSection(admin) {
             h('button', { class: 'btn small ghost', id: 'set-budget', type: 'button', onclick: () => budgetDialog(admin.budget) }, admin.budget ? `Budget: ${admin.budget}` : 'Set gift budget'),
             admin.drawDone
                 ? [h('button', { class: 'btn small ghost', id: 'redo-draw', type: 'button', onclick: () => runDraw(true) }, 'Draw again'),
-                   h('button', { class: 'btn small danger', id: 'cancel-draw', type: 'button', onclick: cancelDraw }, 'Cancel draw')]
+                   h('button', { class: 'btn small danger', id: 'cancel-draw', type: 'button', onclick: cancelDraw }, 'Cancel draw'),
+                   h('button', { class: 'btn small ' + (admin.revealed ? '' : 'ghost'), id: 'toggle-reveal', type: 'button', onclick: () => setReveal(!admin.revealed) }, admin.revealed ? '🙈 Hide matches again' : '🎉 Open it up to everyone')]
                 : h('button', { class: 'btn small', id: 'run-draw', type: 'button', disabled: people < 3, onclick: () => runDraw(false) }, '🎲 Draw names')
         ),
+        admin.revealed ? h('p', { class: 'budget' }, '🎉 It is open: everyone can see who drew whom and all wishlists.') : null,
         rulesBlock(admin),
-        h('table', { class: 'table' },
+        matchesBlock(admin, ov),
+        wishlistsBlock(ov),
+        h('table', { class: 'table', id: 'users' },
             h('thead', {}, h('tr', {}, ['Name', 'Username', 'Wishlist', 'Status', ''].map(t => h('th', {}, t)))),
             h('tbody', {}, admin.users.map(u => h('tr', { 'data-username': u.username },
                 h('td', {}, u.name, u.isAdmin ? h('span', { class: 'badge' }, ' organizer') : null),
@@ -340,6 +419,18 @@ function adminSection(admin) {
                 ])
             )))
         )
+    ));
+}
+
+function everyoneSection(everyone) {
+    return h('section', {}, h('div', { class: 'panel wide', id: 'everyone' },
+        h('h3', {}, '🎉 The big reveal'),
+        h('p', { class: 'sub' }, 'The organizer opened it up. Here is who had who, and what everyone wished for. Still want to get someone something? Their list is right here.'),
+        everyone.people.map(p => h('div', { class: 'person-list' },
+            h('h4', {}, p.name),
+            p.santa ? h('p', { class: 'sub' }, `Their Secret Santa: ${p.santa}`) : null,
+            giftList(p.items, { editable: false })
+        ))
     ));
 }
 
@@ -361,16 +452,25 @@ function render() {
         return;
     }
     $('hero-sub').textContent = `Hi ${user.name}! Here's your match and your wishlist.`;
-    app.replaceChildren(matchSection(draw, budget), wishlistSection(items), ...(state.admin ? [adminSection(state.admin)] : []));
+    app.replaceChildren(
+        matchSection(draw, budget),
+        ...(state.everyone ? [everyoneSection(state.everyone)] : []),
+        wishlistSection(items),
+        ...(state.admin ? [adminSection(state.admin, state.overview)] : [])
+    );
 }
 
 async function load() {
     state.data = await api('GET', '/api/state');
-    state.admin = state.data.user.isAdmin && !state.data.user.mustChange ? await api('GET', '/api/admin/users') : null;
-    // Keep the match revealed (or hidden) as the person left it when the page redraws.
+    const isAdmin = state.data.user.isAdmin && !state.data.user.mustChange;
+    [state.admin, state.overview] = isAdmin ? await Promise.all([api('GET', '/api/admin/users'), api('GET', '/api/admin/overview')]) : [null, null];
+    state.everyone = state.data.revealed && !state.data.user.mustChange ? await api('GET', '/api/everyone') : null;
+    // Keep the match revealed (or hidden), and any folded-open organizer sections, as the person left them when the page redraws.
     const wasShown = $('reveal') && !$('reveal').hidden;
+    const openFolds = [...document.querySelectorAll('details[open]')].map(d => d.id);
     render();
     if (wasShown && $('show-match')) $('show-match').click();
+    for (const id of openFolds) { const d = $(id); if (d) d.open = true; }
 }
 
 $('logout').addEventListener('click', async () => {

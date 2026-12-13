@@ -124,9 +124,11 @@ test('after the draw each person reveals exactly one other list, read-only', asy
     await signIn(org, 'organizer', 'organizer-own-pass');
     await org.click('#run-draw');
     await org.waitForSelector('#redo-draw');
-    const columns = await org.locator('#admin thead th').allTextContents();
-    assert.deepEqual(columns, ['Name', 'Username', 'Wishlist', 'Status', ''], 'organizer table has no match column');
-    assert.equal(await org.locator('#admin tbody').textContent().then(t => /buying|drew|santa|→/i.test(t)), false, 'organizer rows show no matches');
+    // The partner table itself carries no match data; who drew whom lives in its own table.
+    assert.deepEqual(await org.locator('#users thead th').allTextContents(), ['Name', 'Username', 'Wishlist', 'Status', '']);
+    await org.click('#matches summary');
+    const organizerView = Object.fromEntries(await org.locator('#match-table tbody tr').evaluateAll(trs => trs.map(tr => [tr.children[0].textContent, tr.children[1].textContent])));
+    assert.deepEqual(Object.keys(organizerView).sort(), ['Jose', 'Maria', 'organizer']);
 
     const seen = [];
     for (const [user, name] of [['maria', 'Maria'], ['jose', 'Jose'], ['organizer', 'organizer']]) {
@@ -139,6 +141,7 @@ test('after the draw each person reveals exactly one other list, read-only', asy
         const target = (await page.textContent('#recipient-name')).trim();
         assert.notEqual(target.toLowerCase(), name.toLowerCase(), 'not yourself');
         seen.push(target.toLowerCase());
+        assert.equal(target, organizerView[name], 'the organizer sees the same match the person sees');
         assert.ok(await page.locator('#reveal .items li').count() >= 1, 'their wishlist is shown');
         assert.equal(await page.locator('#reveal .row-tools').count(), 0, 'no edit buttons on their list');
         await page.click('#hide-match');
@@ -263,4 +266,91 @@ test('policy pages fit a phone screen without sideways scrolling', async () => {
     const bar = await page.evaluate(() => document.querySelector('.topbar').getBoundingClientRect().bottom);
     const heading = await page.evaluate(() => document.querySelector('#rights h2').getBoundingClientRect().top);
     assert.ok(heading >= bar, `heading at ${heading}px is hidden under the top bar (ends at ${bar}px)`);
+});
+
+test('the organizer sees every wishlist, and a match that cannot be swapped is refused with a reason', async () => {
+    const org = await newPage();
+    await signIn(org, 'organizer', 'organizer-own-pass');
+    await org.waitForSelector('#admin');
+    await org.click('#wishlists summary');
+    assert.equal(await org.locator('#wishlists .person-list').count(), 3);
+    assert.ok(await org.locator('#wishlists .items li').count() >= 3, 'everyone\'s gifts are listed');
+    assert.equal(await org.locator('#wishlists .row-tools').count(), 0, 'read-only: the organizer cannot edit other people\'s lists');
+
+    // With three people there is only one circle, so swapping anyone is refused (it would leave someone buying for themselves).
+    await org.click('#matches summary');
+    await org.click('#match-table tr[data-giver="Maria"] button');
+    await org.waitForSelector('#dlg[open]');
+    const options = await org.$$eval('#f-receiver option', os => os.map(o => ({ v: o.value, t: o.text, sel: o.selected })));
+    assert.equal(options.length, 2, 'cannot pick themselves');
+    assert.equal(options.filter(o => o.sel).length, 1, 'the current match starts selected');
+    await org.selectOption('#f-receiver', options.find(o => !o.sel).v);
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#dlg-error:not([hidden])');
+    assert.match(await org.textContent('#dlg-error'), /buying for themselves/);
+    await org.click('#dlg-cancel');
+});
+
+test('opening it up shows every match and wishlist to everyone; hiding it puts the secret back', async () => {
+    const org = await newPage();
+    await signIn(org, 'organizer', 'organizer-own-pass');
+    await org.waitForSelector('#toggle-reveal');
+    const maria = await newPage();
+    await signIn(maria, 'maria', 'maria-private-pass');
+    await maria.waitForSelector('#wishlist');
+    assert.equal(await maria.locator('#everyone').count(), 0, 'closed by default');
+    assert.match(await maria.textContent('#wishlist'), /Your Secret Santa and the organizer can see it/);
+
+    await org.click('#toggle-reveal');
+    await org.waitForSelector('#toggle-reveal:has-text("Hide matches again")');
+    await maria.reload();
+    await maria.waitForSelector('#everyone');
+    assert.equal(await maria.locator('#everyone .person-list').count(), 3);
+    const text = await maria.textContent('#everyone');
+    assert.match(text, /Their Secret Santa: /);
+    assert.ok(await maria.locator('#everyone .items li').count() >= 3, 'wishlists are there');
+    assert.equal(await maria.locator('#everyone .row-tools').count(), 0, 'and cannot be edited');
+
+    await org.click('#toggle-reveal');
+    await org.waitForSelector('#toggle-reveal:has-text("Open it up")');
+    await maria.reload();
+    await maria.waitForSelector('#wishlist');
+    assert.equal(await maria.locator('#everyone').count(), 0, 'hidden again');
+});
+
+test('a late joiner can be added to the draw, and removing someone patches the draw instead of cancelling it', async () => {
+    const org = await newPage();
+    await signIn(org, 'organizer', 'organizer-own-pass');
+    await org.waitForSelector('#add-partner');
+    await org.click('#add-partner');
+    await org.fill('#f-name', 'Tess');
+    await org.fill('#f-username', 'tess');
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#secret');
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#dlg:not([open])', { state: 'attached' });
+
+    await org.click('#matches summary');
+    const tess = org.locator('#match-table tr[data-giver="Tess"]');
+    assert.match(await tess.textContent(), /no match yet/);
+    await tess.locator('button').click();
+    await org.waitForSelector('#dlg[open]');
+    assert.match(await org.textContent('#dlg-title'), /Add Tess to the draw/);
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#notice');
+    assert.equal(await org.locator('#notice li').count(), 2, 'two people\'s matches changed');
+    await org.click('#dlg-submit'); // Done
+    await org.waitForSelector('#dlg:not([open])', { state: 'attached' });
+    assert.doesNotMatch(await org.textContent('#match-table'), /no match yet/);
+    assert.equal(await org.locator('#matches[open]').count(), 1, 'the section stays open after a change');
+
+    // Removing her patches the draw: it is not cancelled, and the other three keep a match.
+    await org.click('#users tr[data-username="tess"] button.danger');
+    await org.waitForSelector('#notice');
+    assert.match(await org.textContent('#dlg-title'), /check again/);
+    await org.click('#dlg-submit');
+    await org.waitForSelector('#dlg:not([open])', { state: 'attached' });
+    assert.equal(await org.locator('#redo-draw').count(), 1, 'the draw is still there');
+    assert.equal(await org.locator('#match-table tbody tr').count(), 3);
+    assert.doesNotMatch(await org.textContent('#match-table'), /no match yet/);
 });
