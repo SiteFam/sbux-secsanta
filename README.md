@@ -32,7 +32,11 @@ choose their own first.
 - **Gift budget:** the organizer can set one (like "$25") and everyone sees it on their page.
 - **"Don't match these two" rules:** the organizer can keep two people from drawing each other (couples, or people who
   already swap gifts). Partners never see the rules.
-- **Nobody can see who drew whom** through the site, not even the organizer. The organizer is a participant too.
+- **The organizer can see the whole draw and every wishlist**, to fix things when someone leaves or a match needs
+  changing. They can change matches but never edit anyone's wishlist. Partners can only ever see their own match.
+- **After the exchange, the organizer can open it up** with one button. Then every signed-in partner sees who drew whom
+  and everyone's wishlist (read-only), handy for picking up a gift for someone. It is manual, never scheduled, and can be
+  hidden again. A new draw or a cancelled draw closes it automatically.
 
 Built on the same stack as `Wishlist-Birthday` (Cloudflare Worker + D1 database). No Cloudflare Access needed:
 the Worker handles logins itself.
@@ -50,8 +54,14 @@ the Worker handles logins itself.
   two-person swaps (A buys for B and B buys for A) whenever the rules allow. If your rules make a draw impossible
   (for example, one person ruled out against everyone), it tells you instead of drawing.
 
-**Honest limit:** the matches live in the database. Whoever owns the Cloudflare account can read the `assignments` table
-in the D1 console. The website never shows it to anyone.
+**Who can see the draw:** each partner sees only their own match. The organizer sees all of it in the organizer panel
+(and could also read it in the Cloudflare D1 console). Everyone else sees it only once the organizer opens it up. The policies
+in `public/legal/` say exactly this, so keep them in step if it changes.
+
+**Changing the draw without redrawing** (`PUT /api/admin/match`, `DELETE /api/admin/users/:id?keepDraw=1`): picking a new
+match for someone makes whoever was buying for that person swap with them, so everyone still has exactly one match.
+Removing someone makes whoever was buying for them buy for their match instead (a two-person swap re-links one other
+pair), and the panel lists who to tell. Fewer than 3 people left cancels the draw. None of this needs a database migration.
 
 ## Run it locally
 
@@ -60,7 +70,7 @@ npm install
 npm run db:migrate:local
 printf 'ADMIN_USERNAME=organizer\nADMIN_PASSWORD=pick-something-here\n' > .dev.vars   # never committed
 npm run dev                          # http://localhost:8787 (Secret Santa is at /secret-santa)
-npm test                             # 42 checks: permissions, login, the draw, budget, rules, policies, cleanup, and the pages in a real browser
+npm test                             # 62 checks: permissions, login, the draw, budget, rules, policies, cleanup, and the pages in a real browser
 ```
 
 ## Deploy
@@ -108,7 +118,9 @@ make sure it doesn't name the company either.
    shown once. Send it to them privately. They choose their own at first sign-in.
 2. Everyone adds gifts to their wishlist.
 3. When everyone is added, press **Draw names** (needs at least 3 people).
-5. Partners sign in, press **Reveal my match**, and shop.
+4. Partners sign in, press **Reveal my match**, and shop.
+5. Open **Who drew whom** and **Everyone's wishlists** in the organizer panel whenever you need them.
+6. After the exchange, press **Open it up to everyone** so everyone can see who drew whom and all wishlists.
 
 ## Policies
 
@@ -155,8 +167,9 @@ Things that come up:
 | --- | --- |
 | Someone forgot their password | **Reset password** next to their name. Give them the new temporary one. |
 | A rule added after the draw | It does not change the current draw. It applies the next time you draw. |
-| Someone joins after the draw | The table shows they have no match. Press **Draw again** (everyone gets a new match). |
-| Someone leaves after the draw | **Remove** them. This cancels the draw, so draw again. |
+| Someone joins after the draw | Open **Who drew whom**, press **Add to draw** next to them and pick who they buy for. Whoever was buying for that person will buy for them instead, so two matches change and nobody else. (**Draw again** also works but changes everyone.) |
+| Someone leaves after the draw | **Remove** them. The draw stays and only the person who was buying for them gets a new match. The panel lists who to tell. |
+| A match needs changing | **Who drew whom**, then **Change**. It swaps two people, and the panel lists who to tell. |
 | Draw again | Everyone gets a *new* match, so tell people to check again. |
 | Locked out after wrong passwords | Wait 15 minutes, or have the organizer reset their password. |
 | You forgot your own organizer password | Re-set the `ADMIN_*` secrets, delete your row in the D1 console (`DELETE FROM users WHERE is_admin = 1`), and sign in again. |

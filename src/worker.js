@@ -1,9 +1,10 @@
 /* Secret Santa API.
 
-   Everything except the login page requires a valid session cookie.
-   - Every partner edits only their own wishlist.
+   Everything private requires a valid session cookie.
+   - Every partner edits only their own wishlist. Nobody else can change it, the organizer included.
    - Every partner can see exactly one other list: the person they drew.
-   - Nobody (the organizer included) can learn who drew whom through the API. */
+   - The organizer can also see the whole draw and every wishlist, to fix things when someone leaves.
+   - After the exchange the organizer can open it up, and then every signed-in partner can see all of it. */
 
 class HttpError extends Error {
     constructor(status, message) {
@@ -237,6 +238,7 @@ async function handle(request, env) {
     if (me.mustChange) throw new HttpError(403, 'Choose a new password first');
 
     let r;
+    if (path === '/api/everyone' && method === 'GET') return everyone(env);
     if (path === '/api/items' && method === 'POST') return addItem(request, env, me);
     if ((r = path.match(/^\/api\/items\/(\d+)$/))) {
         if (method === 'PATCH') return updateItem(request, env, me, +r[1]);
@@ -252,11 +254,25 @@ async function handle(request, env) {
             throw new HttpError(405, 'Method not allowed');
         }
         if ((r = path.match(/^\/api\/admin\/users\/(\d+)$/))) {
-            if (method === 'DELETE') return deleteUser(env, me, +r[1], url.searchParams.get('resetDraw') === '1');
+            // keepDraw patches the draw around the person who left; resetDraw cancels it so it can be redone.
+            const mode = url.searchParams.get('keepDraw') === '1' ? 'keep' : url.searchParams.get('resetDraw') === '1' ? 'reset' : null;
+            if (method === 'DELETE') return deleteUser(env, me, +r[1], mode);
             throw new HttpError(405, 'Method not allowed');
         }
         if ((r = path.match(/^\/api\/admin\/users\/(\d+)\/password$/))) {
             if (method === 'POST') return resetPassword(env, me, +r[1]);
+            throw new HttpError(405, 'Method not allowed');
+        }
+        if (path === '/api/admin/overview') {
+            if (method === 'GET') return overview(env);
+            throw new HttpError(405, 'Method not allowed');
+        }
+        if (path === '/api/admin/match') {
+            if (method === 'PUT') return setMatch(request, env);
+            throw new HttpError(405, 'Method not allowed');
+        }
+        if (path === '/api/admin/reveal') {
+            if (method === 'PUT') return setReveal(request, env);
             throw new HttpError(405, 'Method not allowed');
         }
         if (path === '/api/admin/budget') {
@@ -360,11 +376,12 @@ async function state(env, me) {
     const user = { name: me.name, username: me.username, isAdmin: !!me.isAdmin, mustChange: !!me.mustChange };
     if (me.mustChange) return json({ user });
 
-    const [mine, drawn, match, budget] = await env.DB.batch([
+    const [mine, drawn, match, budget, revealed] = await env.DB.batch([
         env.DB.prepare('SELECT id, name, link, note, price FROM items WHERE user_id = ? ORDER BY position, id').bind(me.id),
         env.DB.prepare('SELECT 1 AS done FROM assignments LIMIT 1'),
         env.DB.prepare('SELECT u.id, u.name FROM assignments a JOIN users u ON u.id = a.receiver_id WHERE a.giver_id = ?').bind(me.id),
-        env.DB.prepare("SELECT value FROM settings WHERE key = 'budget'")
+        env.DB.prepare("SELECT value FROM settings WHERE key = 'budget'"),
+        env.DB.prepare("SELECT value FROM settings WHERE key = 'revealed'")
     ]);
     const receiver = match.results[0] || null;
     let recipient = null;
@@ -376,6 +393,7 @@ async function state(env, me) {
         user,
         items: mine.results.map(itemRow),
         budget: budget.results[0]?.value || '',
+        revealed: revealed.results[0]?.value === '1',
         draw: { done: drawn.results.length > 0, recipient }
     });
 }
@@ -419,8 +437,8 @@ async function deleteItem(env, me, itemId) {
 /* ---------------- Organizer ---------------- */
 
 async function listUsers(env) {
-    // Deliberately says only whether someone is IN the draw, never who they drew.
-    const [users, drawn, budget, rules] = await env.DB.batch([
+    // This list says only whether someone is IN the draw. Who drew whom is in overview().
+    const [users, drawn, budget, rules, revealed] = await env.DB.batch([
         env.DB.prepare(
             `SELECT u.id, u.username, u.name, u.is_admin AS isAdmin, u.must_change AS mustChange,
                     (SELECT COUNT(*) FROM items i WHERE i.user_id = u.id) AS itemCount,
@@ -432,10 +450,12 @@ async function listUsers(env) {
         env.DB.prepare(
             `SELECT e.id, a.name AS aName, b.name AS bName FROM exclusions e
                JOIN users a ON a.id = e.a_id JOIN users b ON b.id = e.b_id ORDER BY a.name COLLATE NOCASE, b.name COLLATE NOCASE`
-        )
+        ),
+        env.DB.prepare("SELECT value FROM settings WHERE key = 'revealed'")
     ]);
     return json({
         drawDone: drawn.results.length > 0,
+        revealed: revealed.results[0]?.value === '1',
         budget: budget.results[0]?.value || '',
         exclusions: rules.results,
         users: users.results.map(u => ({ ...u, isAdmin: !!u.isAdmin, mustChange: !!u.mustChange, inDraw: !!u.inDraw }))
@@ -471,23 +491,37 @@ async function resetPassword(env, me, id) {
     return json({ username: target.username, password });
 }
 
-async function deleteUser(env, me, id, resetDraw) {
+// mode: null (refuse if names are drawn), 'reset' (cancel the whole draw), or 'keep' (patch the draw around them).
+async function deleteUser(env, me, id, mode) {
     if (id === me.id) throw new HttpError(400, 'You cannot remove yourself');
     const target = await env.DB.prepare('SELECT username FROM users WHERE id = ?').bind(id).first();
     if (!target) throw new HttpError(404, 'No such person');
-    const drawn = await env.DB.prepare('SELECT 1 FROM assignments LIMIT 1').first();
-    // Removing someone mid-draw would leave their Santa with nobody, so the draw has to be redone.
-    if (drawn && !resetDraw) throw new HttpError(409, 'The draw has already happened. Removing someone cancels it so you can redo it.');
+    const pairs = await currentDraw(env);
+    if (pairs.size && !mode) throw new HttpError(409, 'The draw has already happened. Removing someone changes it, so choose whether to keep it or cancel it.');
+
+    // Work out the draw without them first. null means it cannot be patched, so it is cancelled instead.
+    let draw = null;
+    let changed = [];
+    if (pairs.size && mode === 'keep') {
+        const remaining = (await env.DB.prepare('SELECT COUNT(*) AS n FROM users').first()).n - 1;
+        const fixed = remaining >= 3 ? removeFromDraw(pairs, id) : null;
+        if (fixed) ({ pairs: draw, changed } = fixed);
+    }
+    const cancelled = pairs.size > 0 && !draw;
+
+    const names = new Map((await env.DB.prepare('SELECT id, name FROM users').all()).results.map(u => [u.id, u.name]));
     // Everything about the person goes at once (the Data Deletion Policy lists exactly this).
     await env.DB.batch([
         env.DB.prepare('DELETE FROM assignments'),
+        ...(draw ? [...draw].map(([giver, receiver]) => env.DB.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)').bind(giver, receiver)) : []),
+        ...(cancelled ? [env.DB.prepare("DELETE FROM settings WHERE key = 'revealed'")] : []),
         env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
         env.DB.prepare('DELETE FROM exclusions WHERE a_id = ? OR b_id = ?').bind(id, id),
         env.DB.prepare('DELETE FROM items WHERE user_id = ?').bind(id),
         env.DB.prepare('DELETE FROM login_failures WHERE key IN (?, ?)').bind(`user:${target.username}`, `pw:${id}`),
         env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id)
     ]);
-    return json({ ok: true });
+    return json({ ok: true, cancelled, changes: changed.map(g => ({ giver: names.get(g), receiver: names.get(draw.get(g)) })) });
 }
 
 // Unbiased random integer in [0, n).
@@ -534,6 +568,127 @@ function findDraw(ids, banned, allowSwaps) {
     return place(0) ? [...picked] : null;
 }
 
+/* ---------------- Reading and repairing the draw ---------------- */
+
+// The current draw as a Map of giver id -> receiver id.
+async function currentDraw(env) {
+    const rows = (await env.DB.prepare('SELECT giver_id, receiver_id FROM assignments').all()).results;
+    return new Map(rows.map(r => [r.giver_id, r.receiver_id]));
+}
+
+const writeDraw = (env, pairs) => [
+    env.DB.prepare('DELETE FROM assignments'),
+    ...[...pairs].map(([giver, receiver]) => env.DB.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)').bind(giver, receiver))
+];
+
+// Takes one person out of the draw and closes the gap, so everybody else keeps their match where possible.
+// If A bought for the person and the person bought for B, A buys for B now. Returns { pairs, changed } (changed is
+// the givers whose match is different), or null when it cannot be patched (the draw has to be cancelled instead).
+function removeFromDraw(pairs, id) {
+    const next = new Map(pairs);
+    const santa = [...next].find(([, receiver]) => receiver === id)?.[0];
+    const target = next.get(id);
+    if (santa === undefined && target === undefined) return { pairs: next, changed: [] }; // joined after the draw
+    if (santa === undefined || target === undefined) return null; // only half in the draw: not expected
+    next.delete(id);
+    if (santa !== target) {
+        next.set(santa, target);
+        return { pairs: next, changed: [santa] };
+    }
+    // They were in a two-person swap, so their only partner would be left buying for nobody.
+    // Slot that person into some other pair instead: X buys for them, and they buy for whoever X had.
+    const others = [...next.keys()].filter(g => g !== santa);
+    if (!others.length) return null;
+    const x = others[randomBelow(others.length)];
+    next.set(santa, next.get(x));
+    next.set(x, santa);
+    return { pairs: next, changed: [santa, x] };
+}
+
+// Gives `giver` a new match. Whoever was buying for `receiver` swaps with them, so everyone still has exactly one
+// match. A person who joined after the draw (no match yet) is slotted in. Returns { pairs, changed }.
+function reassign(pairs, giver, receiver, nameOf) {
+    const next = new Map(pairs);
+    const holder = [...next].find(([, r]) => r === receiver)?.[0];
+    if (holder === undefined) throw new HttpError(400, `${nameOf(receiver)} is not in the draw yet. Add them first by choosing who they buy for.`);
+    const old = next.get(giver);
+    if (old === receiver) return { pairs: next, changed: [] };
+    if (old === undefined) {
+        if ([...next.values()].includes(giver)) throw new HttpError(400, `${nameOf(giver)} cannot be added to the draw this way.`);
+        next.set(holder, giver);
+        next.set(giver, receiver);
+        return { pairs: next, changed: [holder, giver] };
+    }
+    if (old === holder) throw new HttpError(400, `That would leave ${nameOf(holder)} buying for themselves. Pick someone else.`);
+    next.set(giver, receiver);
+    next.set(holder, old);
+    return { pairs: next, changed: [giver, holder] };
+}
+
+async function overview(env) {
+    const [users, items, pairs] = (await env.DB.batch([
+        env.DB.prepare('SELECT id, name FROM users ORDER BY name COLLATE NOCASE'),
+        env.DB.prepare('SELECT id, user_id, name, link, note, price FROM items ORDER BY position, id'),
+        env.DB.prepare('SELECT giver_id, receiver_id FROM assignments')
+    ])).map(r => r.results);
+    const name = new Map(users.map(u => [u.id, u.name]));
+    return json({
+        matches: pairs
+            .map(p => ({ giverId: p.giver_id, giver: name.get(p.giver_id), receiverId: p.receiver_id, receiver: name.get(p.receiver_id) }))
+            .sort((a, b) => a.giver.localeCompare(b.giver, undefined, { sensitivity: 'base' })),
+        people: users.map(u => ({ id: u.id, name: u.name, items: items.filter(i => i.user_id === u.id).map(itemRow) }))
+    });
+}
+
+async function setMatch(request, env) {
+    const body = await readBody(request);
+    const [giver, receiver] = [body.giverId, body.receiverId];
+    if (!Number.isInteger(giver) || !Number.isInteger(receiver)) throw new HttpError(400, 'Pick two people');
+    if (giver === receiver) throw new HttpError(400, 'Nobody can buy a gift for themselves');
+    const names = new Map((await env.DB.prepare('SELECT id, name FROM users').all()).results.map(u => [u.id, u.name]));
+    if (!names.has(giver) || !names.has(receiver)) throw new HttpError(404, 'No such person');
+
+    const pairs = await currentDraw(env);
+    if (!pairs.size) throw new HttpError(400, 'Draw names first');
+    const { pairs: next, changed } = reassign(pairs, giver, receiver, id => names.get(id));
+    if (changed.length) await env.DB.batch(writeDraw(env, next));
+    return json({ ok: true, changes: changed.map(g => ({ giver: names.get(g), receiver: names.get(next.get(g)) })) });
+}
+
+/* ---------------- Opening it up for everyone ---------------- */
+
+async function setReveal(request, env) {
+    const body = await readBody(request);
+    if (typeof body.open !== 'boolean') throw new HttpError(400, 'Say whether to open it up or hide it');
+    if (body.open) {
+        if (!(await env.DB.prepare('SELECT 1 FROM assignments LIMIT 1').first())) throw new HttpError(400, 'Draw names first');
+        await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('revealed', '1') ON CONFLICT(key) DO UPDATE SET value = '1'").run();
+    } else {
+        await env.DB.prepare("DELETE FROM settings WHERE key = 'revealed'").run();
+    }
+    return json({ ok: true, revealed: body.open });
+}
+
+// Only answers once the organizer has opened it up. Until then it is exactly as if the page did not exist.
+async function everyone(env) {
+    const on = await env.DB.prepare("SELECT 1 FROM settings WHERE key = 'revealed' AND value = '1'").first();
+    if (!on) throw new HttpError(403, 'The organizer has not opened this up yet');
+    const [users, items, pairs] = (await env.DB.batch([
+        env.DB.prepare('SELECT id, name FROM users ORDER BY name COLLATE NOCASE'),
+        env.DB.prepare('SELECT id, user_id, name, link, note, price FROM items ORDER BY position, id'),
+        env.DB.prepare('SELECT giver_id, receiver_id FROM assignments')
+    ])).map(r => r.results);
+    const name = new Map(users.map(u => [u.id, u.name]));
+    const santaOf = new Map(pairs.map(p => [p.receiver_id, p.giver_id]));
+    return json({
+        people: users.map(u => ({
+            name: u.name,
+            santa: santaOf.has(u.id) ? name.get(santaOf.get(u.id)) : null,
+            items: items.filter(i => i.user_id === u.id).map(itemRow)
+        }))
+    });
+}
+
 async function runDraw(request, env) {
     const body = await readBody(request).catch(() => ({}));
     const drawn = await env.DB.prepare('SELECT 1 FROM assignments LIMIT 1').first();
@@ -550,15 +705,19 @@ async function runDraw(request, env) {
     const result = findDraw(ids, banned, false) || findDraw(ids, banned, true);
     if (!result) throw new HttpError(400, 'Those "don\'t match" rules leave no way to draw everyone. Remove a rule and try again.');
 
+    // A new draw closes the reveal, so nobody sees matches that are about to change.
     await env.DB.batch([
-        env.DB.prepare('DELETE FROM assignments'),
-        ...result.map(([giver, receiver]) => env.DB.prepare('INSERT INTO assignments (giver_id, receiver_id) VALUES (?, ?)').bind(giver, receiver))
+        ...writeDraw(env, new Map(result)),
+        env.DB.prepare("DELETE FROM settings WHERE key = 'revealed'")
     ]);
     return json({ ok: true, people: ids.length });
 }
 
 async function clearDraw(env) {
-    await env.DB.prepare('DELETE FROM assignments').run();
+    await env.DB.batch([
+        env.DB.prepare('DELETE FROM assignments'),
+        env.DB.prepare("DELETE FROM settings WHERE key = 'revealed'")
+    ]);
     return json({ ok: true });
 }
 
