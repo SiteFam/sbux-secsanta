@@ -292,7 +292,7 @@ dialog h3 { font-size: 26px; margin-bottom: 14px; }
 .notice-list li { margin: 4px 0; }
 
 /* Brewoncé's Corner photos */
-.elf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
+.elf-grid { align-items: start; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 20px; }
 .elf-photo { margin: 0; background: var(--paper); border: 1px solid var(--kraft); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
 .elf-photo img { display: block; width: 100%; height: auto; }
 .elf-photo figcaption { padding: 12px 14px 14px; color: var(--mocha); font-size: 15px; }
