@@ -8,7 +8,7 @@ and links to each section:
 | `/` | Christmas homepage with the countdown | `public/index.html` |
 | `/secret-santa` | Secret Santa assignments and wishlists | `public/secret-santa/` |
 | `/12-days` | 12 Days of Christmas | `public/12-days/index.html` |
-| `/brewonce` | Brewoncé's updates | `public/brewonce/index.html` |
+| `/brewonce` | Brewoncé's photos, oldest to newest | `public/brewonce/index.html` (photos beside it) |
 | `/announcements` | Workplace announcements | `public/announcements/index.html` |
 | `/gallery` | Christmas pictures and memories | `public/gallery/index.html` |
 | `/legal/` | Privacy, terms, cookie, data retention and data deletion policies | `public/legal/` |
